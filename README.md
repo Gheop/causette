@@ -2,7 +2,7 @@
 
 Parler à Claude à voix haute depuis la barre du haut de GNOME. Le logo de Claude s'affiche à droite du panneau ; un clic ouvre une petite fenêtre avec le bouton micro, le spectre de la voix, la transcription en direct et la conversation. Claude répond par écrit dans la fenêtre et à voix haute.
 
-Tout tourne en local sauf Claude lui-même : la transcription (Vosk, Whisper en option) et la voix (Piper) restent sur la machine. Claude passe par le CLI de Claude Code, donc par l'abonnement de l'utilisateur, sans clé API.
+Tout tourne en local sauf Claude lui-même : la transcription (Cohere Transcribe 2 Nano via CrispASR) et la voix (Piper) restent sur la machine. Claude passe par le CLI de Claude Code, donc par l'abonnement de l'utilisateur, sans clé API.
 
 ## Installation
 
@@ -12,7 +12,7 @@ Il faut GNOME Shell 51 (la seule version testée), [uv](https://docs.astral.sh/u
 ./install.sh
 ```
 
-Le script prépare l'environnement Python du démon, télécharge la voix Piper `fr_FR-siwis-medium` (63 Mo) et le modèle Vosk français (66 Mo), lie `extension/` dans `~/.local/share/gnome-shell/extensions/causette@gheop.github` et active l'extension. Sous Wayland, il faut ensuite se déconnecter et se reconnecter.
+Le script prépare l'environnement Python du démon et télécharge la voix Piper `fr_FR-siwis-medium` (63 Mo), le modèle Cohere Transcribe 2 Nano (504 Mo, somme SHA-256 vérifiée, repris de l'app Minutes s'il y est déjà) et le modèle Vosk français de secours (66 Mo). Il lie `extension/` dans `~/.local/share/gnome-shell/extensions/causette@gheop.github` et active l'extension. Sous Wayland, il faut ensuite se déconnecter et se reconnecter.
 
 ## Utilisation
 
@@ -38,9 +38,10 @@ system_prompt_extra = ""    # consignes ajoutées au prompt système
 voice = "~/.local/share/causette/voices/fr_FR-siwis-medium.onnx"
 voice_speed = 1.0
 
-final_engine = "vosk"       # "whisper" ponctue mieux mais ajoute ~2,3 s par phrase sur CPU
-whisper_model = "small"
-vocabulary = ""             # mots rares soufflés à Whisper : "nullrod, wopr"
+stt_engine = "cohere"       # "vosk" en secours : plus léger, nettement moins juste
+cohere_model = ""           # vide : ~/.local/share/causette/models puis le modèle de Minutes
+stt_threads = 8
+language = "fr"
 
 mic_device = ""             # source PipeWire, "" pour celle par défaut
 speaker_device = ""
@@ -59,11 +60,12 @@ L'extension (`extension/`) ne fait qu'afficher. Le travail se fait dans un démo
 | Étape | Outil | Temps mesuré (Core Ultra 7 155H, sans GPU) |
 |---|---|---|
 | Fin de phrase | VAD Silero (fourni par faster-whisper) | 0,9 s de silence |
-| Transcription | Vosk `small-fr`, en flux | immédiate |
+| Texte en direct | Cohere Transcribe 2 Nano (CrispASR), toute la phrase retranscrite toutes les 0,4 s | 0,1 à 0,3 s par passage |
+| Phrase finale | le même modèle, une dernière fois | 0,2 à 0,3 s |
 | Réponse | `claude -p` en stream-json, gardé ouvert | ~1 s avant le premier mot (Sonnet) |
 | Voix | Piper, phrase par phrase dès qu'elle arrive | 0,3 s par phrase |
 
-Entre la fin de la question et le début de la voix, il s'écoule environ 2 s. Avec `final_engine = "whisper"`, compter 4,5 s.
+Entre la fin de la question et le début de la voix, il s'écoule environ 2 s. Sur les mêmes phrases, Whisper small mettait 2,3 s par phrase avec plus d'erreurs, et Vosk small, instantané, écrivait « de plus de » pour « deux plus deux ».
 
 Claude tourne sans outils, sans `CLAUDE.md` ni réglages utilisateur (`--setting-sources ""`), sans enregistrer la session, avec un prompt système écrit pour l'oral : réponses courtes, sans markdown. Le micro n'est ouvert que pendant l'écoute, donc l'indicateur de micro de GNOME ne s'allume qu'à ce moment, et la voix de Claude ne se retranscrit pas elle-même.
 
@@ -73,4 +75,5 @@ Journaux : `~/.local/state/causette/daemon.log` (démon) et `claude.log` (erreur
 
 | Version | Date       | Changes                  |
 |---------|------------|--------------------------|
+| 1.0.1   | 2026-12-15 | Document Cohere Transcribe as speech engine |
 | 1.0.0   | 2026-12-15 | Initialize the README    |
