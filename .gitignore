@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+
+# Modèles et voix téléchargés (gros fichiers)
+*.onnx
+*.onnx.json
+models/
+
+# Zip d'extension
+*.shell-extension.zip
