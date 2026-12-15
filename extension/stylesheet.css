@@ -1,0 +1,128 @@
+/* Icône du panneau : couleur du thème au repos, orange Claude en activité. */
+.causette-panel-icon.causette-listening,
+.causette-panel-icon.causette-speaking,
+.causette-panel-icon.causette-thinking,
+.causette-panel-icon.causette-transcribing {
+    color: #d97757;
+}
+
+.causette-menu {
+    width: 25em;
+}
+
+.causette-item {
+    padding: 4px 8px;
+}
+
+.causette-item:hover,
+.causette-item:focus {
+    background-color: transparent;
+}
+
+.causette-box {
+    spacing: 10px;
+}
+
+.causette-header {
+    spacing: 10px;
+}
+
+.causette-title {
+    font-weight: bold;
+}
+
+.causette-status {
+    font-size: 0.85em;
+    color: #9a9996;
+}
+
+.causette-reset {
+    padding: 6px;
+    border-radius: 99px;
+}
+
+.causette-reset:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.causette-scroll {
+    max-height: 20em;
+}
+
+.causette-messages {
+    spacing: 6px;
+    padding-right: 4px;
+}
+
+.causette-placeholder {
+    color: #9a9996;
+    font-style: italic;
+    padding: 8px 0;
+}
+
+/* Pas de max-width : St calcule alors la hauteur d'un texte replié pour une
+   autre largeur que celle reçue, et coupe les dernières lignes. */
+.causette-msg {
+    padding: 6px 10px;
+    border-radius: 12px;
+}
+
+.causette-msg-user {
+    background-color: rgba(255, 255, 255, 0.1);
+    margin-left: 3em;
+}
+
+.causette-msg-claude {
+    background-color: rgba(217, 119, 87, 0.18);
+    margin-right: 3em;
+}
+
+.causette-msg-info {
+    color: #9a9996;
+    font-size: 0.85em;
+    font-style: italic;
+}
+
+.causette-msg-error {
+    color: #ff7b63;
+    font-size: 0.85em;
+}
+
+.causette-partial {
+    color: #c0bfbc;
+    font-style: italic;
+}
+
+.causette-spectrum {
+    height: 48px;
+}
+
+.causette-mic {
+    width: 56px;
+    height: 56px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+
+.causette-mic:hover {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+.causette-mic.causette-listening {
+    background-color: #d97757;
+    color: #ffffff;
+}
+
+.causette-mic.causette-listening:hover {
+    background-color: #e08a6d;
+}
+
+.causette-mic.causette-speaking,
+.causette-mic.causette-thinking,
+.causette-mic.causette-transcribing {
+    background-color: rgba(217, 119, 87, 0.3);
+}
+
+.causette-entry {
+    border-radius: 99px;
+}
