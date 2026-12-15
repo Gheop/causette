@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installe Causette pour l'utilisateur courant : environnement Python du démon,
-# voix Piper et modèle Vosk, puis lien de l'extension dans GNOME Shell.
+# voix Piper et modèles de transcription, puis lien de l'extension dans GNOME Shell.
 # Relançable sans risque : ce qui est déjà là n'est pas retéléchargé.
 set -euo pipefail
 
@@ -31,7 +31,24 @@ for ext in onnx onnx.json; do
         "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/$voice.$ext"
 done
 
-echo "→ Modèle Vosk $vosk"
+echo "→ Modèle Cohere Transcribe 2 Nano"
+cohere=cohere-transcribe-2-nano-q8_0.gguf
+cohere_rev=3288e3c84a0c6deb017035da4ff25406c2874f4e
+cohere_sha=190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037
+minutes_copy=${XDG_DATA_HOME:-$HOME/.local/share}/minutes/models/$cohere
+if [[ -s $data/models/$cohere ]]; then
+    :
+elif [[ -s $minutes_copy ]]; then
+    echo "  celui de l'app Minutes sera utilisé : $minutes_copy"
+else
+    mkdir -p "$data/models"
+    curl -fL --progress-bar -o "$data/models/$cohere.part" \
+        "https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF/resolve/$cohere_rev/$cohere"
+    echo "$cohere_sha  $data/models/$cohere.part" | sha256sum -c --quiet
+    mv "$data/models/$cohere.part" "$data/models/$cohere"
+fi
+
+echo "→ Modèle Vosk $vosk (secours)"
 mkdir -p "$data/models"
 if [[ ! -d $data/models/$vosk ]]; then
     zip=$(mktemp --suffix=.zip)
