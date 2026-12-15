@@ -19,6 +19,7 @@ Sortie standard, un événement par ligne :
 
 import json
 import logging
+import os
 import signal
 import subprocess
 import sys
@@ -285,11 +286,18 @@ class Daemon:
 
 def main() -> None:
     config.STATE_DIR.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-        handlers=[logging.FileHandler(config.STATE_DIR / "daemon.log"), logging.StreamHandler(sys.stderr)],
-    )
+    log_path = config.STATE_DIR / "daemon.log"
+    handlers: list[logging.Handler] = [logging.FileHandler(log_path)]
+    if sys.stderr.isatty():
+        handlers.append(logging.StreamHandler(sys.stderr))
+    else:
+        # Lancé par gnome-shell : les traces d'erreur et les messages des
+        # bibliothèques natives iraient dans le journal système, on les garde ici.
+        fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+        os.dup2(fd, 2)
+        os.close(fd)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        handlers=handlers)
     cfg = config.load()
     daemon = Daemon(cfg)
     signal.signal(signal.SIGTERM, lambda *_: (daemon.shutdown(), sys.exit(0)))
