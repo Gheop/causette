@@ -2,7 +2,6 @@
   "uuid": "causette@gheop.github",
   "name": "Causette",
   "description": "Parler à Claude à voix haute depuis la barre du haut : micro, spectre, transcription en direct et réponse lue à voix haute.",
-  "shell-version": ["48", "49", "50", "51"],
-  "url": "https://github.com/Gheop/causette",
+  "shell-version": ["51"],
   "version-name": "0.1.0"
 }
