@@ -36,13 +36,11 @@ class Config:
     voice_speed: float = 1.0
 
     # Transcription
+    stt_engine: str = "cohere"  # "cohere" (Cohere Transcribe 2 Nano) ou "vosk" (secours)
+    cohere_model: str = ""  # vide : modèles de Causette, puis celui de l'app Minutes
+    stt_threads: int = 8
+    language: str = "fr"
     vosk_model: str = str(DATA_DIR / "models" / "vosk-model-small-fr-0.22")
-    whisper_model: str = "small"
-    whisper_threads: int = 8
-    # Phrase finale : "vosk" la donne tout de suite ; "whisper" ponctue et se
-    # trompe un peu moins, mais ajoute ~2,3 s par phrase sur un CPU de portable.
-    final_engine: str = "vosk"
-    vocabulary: str = ""  # mots rares soufflés à Whisper : "nullrod, wopr, hal"
 
     # Périphériques PipeWire/PulseAudio ("" = ceux par défaut)
     mic_device: str = ""
@@ -68,7 +66,7 @@ def load() -> Config:
         for key, value in data.items():
             if key in known:
                 setattr(cfg, key, value)
-    for name in ("voice", "vosk_model", "claude_bin"):
+    for name in ("voice", "vosk_model", "cohere_model", "claude_bin"):
         value = getattr(cfg, name)
         if value:
             setattr(cfg, name, os.path.expanduser(value))

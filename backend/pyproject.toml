@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Démon vocal de Causette : micro, transcription, Claude et synthèse vocale"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "crispasr>=0.8.59",
     "faster-whisper>=1.1",
     "numpy>=2.0",
     "piper-tts>=1.3",

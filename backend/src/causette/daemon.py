@@ -162,7 +162,7 @@ class Daemon:
         threading.Thread(target=self._listen, args=(lid,), daemon=True, name="listen").start()
 
     def _listen(self, lid: int) -> None:
-        if not self.stt.live_ready.wait(60) or self.stt.vosk is None:
+        if not self.stt.live_ready.wait(60) or not self.stt.ready:
             emit("error", message="La transcription n'est pas prête.")
             self.set_state("idle")
             return
@@ -196,8 +196,6 @@ class Daemon:
                 spectrum.push(x)
                 emit("levels", src="mic", bands=spectrum.levels())
                 prob = vad(x)
-                if live.feed(data):
-                    emit("partial", text=live.text)
                 if not speech:
                     preroll.append(x)
                     voiced_run = voiced_run + 1 if prob > 0.5 else 0
@@ -212,6 +210,8 @@ class Daemon:
                     if (silence * 1000 >= self.cfg.silence_ms or self.end_now
                             or len(frames) * _FRAME_S > self.cfg.max_utterance_s):
                         break
+                if live.feed(data, x, speech):
+                    emit("partial", text=live.text)
         finally:
             procs.stop(mic, timeout=0.3)
             emit("levels", src="mic", bands=_SILENT)
@@ -225,7 +225,6 @@ class Daemon:
 
     def _finish(self, lid: int, audio: np.ndarray, live_text: str) -> None:
         self.set_state("transcribing")
-        self.stt.wait_loaded(120)
         t0 = time.monotonic()
         try:
             text = self.stt.final(audio, live_text)
@@ -302,7 +301,7 @@ def main() -> None:
     daemon = Daemon(cfg)
     signal.signal(signal.SIGTERM, lambda *_: (daemon.shutdown(), sys.exit(0)))
     threading.Thread(target=daemon.preload, daemon=True, name="preload").start()
-    log.info("Causette démarre (modèle %s, transcription finale %s)", cfg.model, cfg.final_engine)
+    log.info("Causette démarre (modèle %s, transcription %s)", cfg.model, cfg.stt_engine)
     try:
         for line in sys.stdin:
             line = line.strip()

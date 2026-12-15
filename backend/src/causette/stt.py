@@ -1,72 +1,143 @@
-"""Transcription : Vosk en direct pendant qu'on parle, Whisper pour la phrase finale."""
+"""Transcription : Cohere Transcribe 2 Nano (CrispASR), ou Vosk en secours.
+
+Cohere transcrit 3 à 5 s de parole en 0,2 s sur le CPU d'un portable, ponctué
+et plus juste que Whisper small : assez vite pour retranscrire toute la phrase
+en cours plusieurs fois par seconde et l'afficher en direct. Vosk, en flux,
+reste là si le modèle Cohere manque ou ne se charge pas.
+"""
 
 import json
 import logging
+import os
 import re
 import threading
 
 import numpy as np
 
+from .config import DATA_DIR
+
 log = logging.getLogger(__name__)
 
-# Phrases que Whisper invente sur du silence ou du souffle, apprises des
-# sous-titres de vidéos : à jeter, pas à envoyer à Claude.
-_HALLUCINATIONS = re.compile(
-    r"sous-titr|amara\.org|merci d'avoir regardé|abonnez-vous|n'oubliez pas de vous abonner",
-    re.IGNORECASE,
-)
+COHERE_FILE = "cohere-transcribe-2-nano-q8_0.gguf"
+_PARTIAL_EVERY_S = 0.4
+# Sur moins de 0,8 s, Cohere invente volontiers un mot (« Oui. », « Cool. »).
+_FIRST_PARTIAL_S = 0.8
+_PREROLL_FRAMES = 16  # 0,5 s gardée avant le début détecté de la parole
+_WORDS = re.compile(r"\w")
+
+
+def find_cohere_model(configured: str) -> str | None:
+    candidates = [configured, str(DATA_DIR / "models" / COHERE_FILE),
+                  # Le même fichier que télécharge l'app Minutes : inutile de le doubler.
+                  os.path.expanduser(f"~/.local/share/minutes/models/{COHERE_FILE}")]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return None
 
 
 class Stt:
     def __init__(self, cfg):
         self.cfg = cfg
+        self.engine = cfg.stt_engine
+        self.cohere = None
         self.vosk = None
-        self.whisper = None
+        self.cohere_lock = threading.Lock()  # une session CrispASR ne sert qu'un appel à la fois
         self.live_ready = threading.Event()
-        self._loaded = threading.Event()
 
     def load(self) -> None:
-        from vosk import Model, SetLogLevel
+        try:
+            if self.engine == "cohere":
+                try:
+                    self._load_cohere()
+                except Exception as err:
+                    log.error("Cohere indisponible (%s), repli sur Vosk", err)
+                    self.engine = "vosk"
+            if self.engine == "vosk":
+                from vosk import Model, SetLogLevel
 
-        SetLogLevel(-1)
-        self.vosk = Model(self.cfg.vosk_model)
-        log.info("Vosk chargé : %s", self.cfg.vosk_model)
-        self.live_ready.set()
-        if self.cfg.final_engine == "whisper":
-            from faster_whisper import WhisperModel
+                SetLogLevel(-1)
+                self.vosk = Model(self.cfg.vosk_model)
+                log.info("Vosk chargé : %s", self.cfg.vosk_model)
+        finally:
+            self.live_ready.set()
 
-            self.whisper = WhisperModel(self.cfg.whisper_model, device="cpu", compute_type="int8",
-                                        cpu_threads=self.cfg.whisper_threads)
-            log.info("Whisper chargé : %s", self.cfg.whisper_model)
-        self._loaded.set()
+    def _load_cohere(self) -> None:
+        from crispasr import Session
 
-    def wait_loaded(self, timeout: float | None = None) -> bool:
-        return self._loaded.wait(timeout)
+        path = find_cohere_model(self.cfg.cohere_model)
+        if path is None:
+            raise FileNotFoundError(f"{COHERE_FILE} introuvable (lancer install.sh)")
+        self.cohere = Session(path, n_threads=self.cfg.stt_threads, use_gpu=False)
+        # Le premier appel prépare les tampons : autant le payer maintenant.
+        self.cohere.transcribe(np.zeros(16000, np.float32), language=self.cfg.language)
+        log.info("Cohere chargé : %s", path)
 
-    def recognizer(self) -> "LiveTranscript":
-        return LiveTranscript(self.vosk)
+    @property
+    def ready(self) -> bool:
+        return self.cohere is not None or self.vosk is not None
+
+    def recognizer(self):
+        if self.cohere is not None:
+            return CohereLive(self)
+        return VoskLive(self.vosk)
+
+    def transcribe(self, audio: np.ndarray) -> str:
+        with self.cohere_lock:
+            segments = self.cohere.transcribe(audio, language=self.cfg.language)
+        return " ".join(s.text.strip() for s in segments).strip()
 
     def final(self, audio: np.ndarray, live_text: str) -> str:
         """Texte définitif d'une phrase. audio : float32 mono 16 kHz."""
-        if not live_text.strip():
-            # Vosk n'a reconnu aucun mot : bruit, toux, porte. Whisper
-            # trouverait quand même une phrase, on préfère ne rien envoyer.
-            return ""
-        if self.whisper is None:
-            return _sentence(live_text)
-        segments, _ = self.whisper.transcribe(
-            audio, language="fr", beam_size=1, vad_filter=False,
-            condition_on_previous_text=False,
-            initial_prompt=self.cfg.vocabulary or None,
-        )
-        text = " ".join(s.text.strip() for s in segments).strip()
-        if not text or _HALLUCINATIONS.search(text):
-            return _sentence(live_text)
-        return text
+        text = self.transcribe(audio) if self.cohere is not None else _sentence(live_text)
+        # Rien qu'une ponctuation : un bruit que la détection de parole a laissé passer.
+        return text if _WORDS.search(text) else ""
 
 
-class LiveTranscript:
-    """Texte provisoire, mis à jour à chaque trame de micro."""
+class CohereLive:
+    """Retranscrit toute la phrase en cours toutes les 0,4 s, dans un fil à part."""
+
+    def __init__(self, stt: Stt):
+        self.stt = stt
+        self.frames: list[np.ndarray] = []
+        self.start: int | None = None
+        self.text = ""
+        self._changed = False
+        self._busy = False
+        self._last = 0
+        self._lock = threading.Lock()
+
+    def feed(self, pcm16: bytes, frame: np.ndarray, speech: bool) -> bool:
+        self.frames.append(frame)
+        if speech and self.start is None:
+            self.start = max(0, len(self.frames) - _PREROLL_FRAMES)
+        if self.start is not None and not self._busy:
+            n = len(self.frames)
+            heard = (n - self.start) * len(frame) >= _FIRST_PARTIAL_S * 16000
+            if heard and (n - self._last) * len(frame) >= _PARTIAL_EVERY_S * 16000:
+                self._last = n
+                self._busy = True
+                audio = np.concatenate(self.frames[self.start:n])
+                threading.Thread(target=self._run, args=(audio,), daemon=True, name="partial").start()
+        with self._lock:
+            changed, self._changed = self._changed, False
+        return changed
+
+    def _run(self, audio: np.ndarray) -> None:
+        try:
+            text = self.stt.transcribe(audio)
+            with self._lock:
+                if text != self.text:
+                    self.text = text
+                    self._changed = True
+        except Exception:
+            log.exception("transcription partielle")
+        finally:
+            self._busy = False
+
+
+class VoskLive:
+    """Texte provisoire de Vosk, mis à jour à chaque trame."""
 
     def __init__(self, model):
         from vosk import KaldiRecognizer
@@ -75,8 +146,7 @@ class LiveTranscript:
         self.done: list[str] = []
         self.partial = ""
 
-    def feed(self, pcm16: bytes) -> bool:
-        """Ajoute une trame ; vrai si le texte affiché a changé."""
+    def feed(self, pcm16: bytes, frame: np.ndarray, speech: bool) -> bool:
         before = self.text
         if self.rec.AcceptWaveform(pcm16):
             words = json.loads(self.rec.Result()).get("text", "")
