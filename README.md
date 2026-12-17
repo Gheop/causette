@@ -62,9 +62,11 @@ causette = { path = "~/src/causette", session = "voice" }
 
 Start a sentence with a project's name or one of its aliases to address it: "Mantan, where are the tests at?", then "S&box, is a two-player mode doable?". A sentence without a name goes to the project addressed last; the first project in the list is the starting one. The window title shows the current project, and each approval card shows which project asks.
 
-Transcription garbles names, so the name is recognized with some tolerance: "Mentant" or "Montant" reach `mantan`, "Cosette" reaches `causette`, "S box" reaches `sbox`. To avoid catching ordinary sentences, an approximate name only counts when followed by a pause ("Mentant, ..."), and short names must be heard exactly. When a name is often misheard, add what the transcription writes to its aliases. A question sent to the wrong project is harmless: it only answers, and changes still need your approval.
+Transcription garbles names: with Cohere, "Mantan" comes out as "Montant" or "Mentant", "S&box" as "S-Box" or "S et boxe", "Causette" as "Cosette". The name and aliases are therefore also recognized approximately, as the first word or words of the sentence, but only when followed by a pause, which Cohere writes as a comma ("Montant, où en sont les tests ?"). That rule keeps ordinary sentences out: "Montant total, combien ?" or "Manon, regarde ça." go to the current project. A `&` in an alias also matches "et" and "and".
 
-Each project keeps its own Claude Code, started the first time you address it, so coming back to a project resumes where you left it. One project works at a time: a new question interrupts the one still working, which stops where it was. The new conversation button starts every project over.
+Without a pause, only the exact name or an exact alias counts, so a sentence like "Cosette ajoute une option" stays with the current project. The window shows what was heard: when a name is often missed, add that spelling to the project's aliases (`aliases = ["cosette"]`). An alias that is an ordinary word, like `montant`, then also catches sentences that start with it. A question sent to the wrong project is harmless: it only answers, and changes still need your approval. Vosk writes no punctuation, so with it only exact names and aliases work.
+
+Each project keeps its own Claude Code, so coming back to a project resumes where you left it: the first project starts with Causette, the others the first time you address them. One project works at a time: any new question, spoken or typed, interrupts the one still working, which stops where it was. The new conversation button starts every project over.
 
 ## Languages
 
@@ -143,6 +145,7 @@ Logs: `~/.local/state/causette/daemon.log` (daemon) and `claude.log` (CLI errors
 
 | Version | Date       | Changes                  |
 |---------|------------|--------------------------|
+| 2.3.1   | 2026-12-17 | Describe name recognition from measured transcriptions |
 | 2.3.0   | 2026-12-17 | Add the Several projects section |
 | 2.2.0   | 2026-12-17 | Add the Project mode section and its settings |
 | 2.1.1   | 2026-12-17 | Document the optional Vosk model |
