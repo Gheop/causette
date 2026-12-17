@@ -51,6 +51,8 @@ class Config:
     wait_s: float = 8.0  # délai sans parole avant d'arrêter d'écouter
     max_utterance_s: float = 60.0
     auto_listen: bool = True  # réécoute après chaque réponse
+    barge_in: bool = True  # couper Claude en parlant par-dessus (annulation d'écho PipeWire)
+    barge_ms: int = 300  # parole franche qu'il faut pour couper Claude
 
     def system_prompt(self) -> str:
         extra = self.system_prompt_extra.strip()

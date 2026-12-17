@@ -52,6 +52,7 @@ class Speaker:
         self._generation = 0
         self._lock = threading.Lock()
         self._player: subprocess.Popen | None = None
+        self.sink = ""  # sortie imposée (celle de l'annulation d'écho), sinon speaker_device
         threading.Thread(target=self._synth_loop, daemon=True, name="synth").start()
         threading.Thread(target=self._play_loop, daemon=True, name="play").start()
 
@@ -123,7 +124,7 @@ class Speaker:
         proc = procs.spawn(
             ["pacat", "--raw", "--format=s16le", f"--rate={self.rate}", "--channels=1",
              "--latency-msec=120", "--client-name=Causette", "--stream-name=Claude",
-             *([f"--device={self.cfg.speaker_device}"] if self.cfg.speaker_device else [])],
+             *([f"--device={device}"] if (device := self.sink or self.cfg.speaker_device) else [])],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         procs.shrink_pipe(proc.stdin)
