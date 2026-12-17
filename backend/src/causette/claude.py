@@ -67,6 +67,8 @@ class ClaudeSession:
             ]
             if self.cfg.project:
                 work = Path(self.cfg.project)
+                if not work.is_dir():
+                    raise FileNotFoundError(_("Project folder not found: {path}").format(path=self.cfg.project))
                 resume = ["--resume", self.cfg.project_session] if self.cfg.project_session else ["--continue"]
                 args += [*resume, "--fork-session",
                          "--permission-mode", "default", "--permission-prompt-tool", "stdio",

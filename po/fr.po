@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Causette\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 14:10+0100\n"
+"POT-Creation-Date: 2026-12-17 14:19+0100\n"
 "PO-Revision-Date: 2026-12-17 10:11+0100\n"
 "Last-Translator: \n"
 "Language-Team: none\n"
@@ -191,11 +191,16 @@ msgstr ""
 "CLI claude introuvable : renseigner claude_bin dans ~/.config/causette/"
 "config.toml"
 
-#: backend/src/causette/claude.py:170
+#: backend/src/causette/claude.py:71
+#, python-brace-format
+msgid "Project folder not found: {path}"
+msgstr "Dossier du projet introuvable : {path}"
+
+#: backend/src/causette/claude.py:172
 msgid "Claude error"
 msgstr "Erreur de Claude"
 
-#: backend/src/causette/claude.py:184
+#: backend/src/causette/claude.py:186
 #, python-brace-format
 msgid "Claude stopped (code {code}), see ~/.local/state/causette/claude.log"
 msgstr ""

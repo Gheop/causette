@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 14:10+0100\n"
+"POT-Creation-Date: 2026-12-17 14:19+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -190,11 +190,16 @@ msgstr ""
 msgid "claude CLI not found: set claude_bin in ~/.config/causette/config.toml"
 msgstr ""
 
-#: backend/src/causette/claude.py:170
+#: backend/src/causette/claude.py:71
+#, python-brace-format
+msgid "Project folder not found: {path}"
+msgstr ""
+
+#: backend/src/causette/claude.py:172
 msgid "Claude error"
 msgstr ""
 
-#: backend/src/causette/claude.py:184
+#: backend/src/causette/claude.py:186
 #, python-brace-format
 msgid "Claude stopped (code {code}), see ~/.local/state/causette/claude.log"
 msgstr ""
