@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 _FILLERS = {"dis", "dit", "hey", "he", "eh", "ok", "okay", "alors", "bon", "et", "salut", "allo", "so", "and"}
 # Below this length, a fuzzy match is too likely to catch an ordinary word.
 _FUZZY_MIN_LEN = 4
-_FUZZY_RATIO = 0.7
+_FUZZY_RATIO = 0.75
 
 
 @dataclass
@@ -71,6 +71,11 @@ def parse(projects: dict, single: str = "", single_session: str = "") -> list[Pr
     return result
 
 
+def _variants(alias: str) -> set[str]:
+    """The alias normalized, with "&" also read as spoken ("S&box" is heard "S et box")."""
+    return {normalize(alias.replace("&", f" {word} ")) for word in ("", "et", "and")} - {""}
+
+
 def _score(words: list[str], pause: set[int], alias: str) -> float:
     target = alias.split()
     if not target or len(words) < len(target):
@@ -78,21 +83,28 @@ def _score(words: list[str], pause: set[int], alias: str) -> float:
     head = " ".join(words[:len(target)])
     if head == alias:
         return 1.0
-    # A name split differently by the transcription ("s box", "sbox") still counts.
-    if head.replace(" ", "") == alias.replace(" ", ""):
-        return 0.99
-    # A name only close to the one heard must be followed by a pause, as when calling
-    # someone ("Mentant, ..."): "Cassette audio" or "Les box internet" are not names.
-    if len(target) - 1 not in pause:
-        return 0.0
     joined_alias = alias.replace(" ", "")
+    # A name split differently by the transcription ("s box", "sbox") still counts.
+    for size in range(1, len(target) + 2):
+        if " ".join(words[:size]).replace(" ", "") == joined_alias:
+            return 0.99
     if len(joined_alias) < _FUZZY_MIN_LEN:
         return 0.0
-    # "Le jeudi" is not "le jeu": the last word heard must be about as long as the name's.
-    if abs(len(head.split()[-1]) - len(target[-1])) > 1:
-        return 0.0
-    ratio = SequenceMatcher(None, head.replace(" ", ""), joined_alias).ratio()
-    return ratio if ratio >= _FUZZY_RATIO else 0.0
+    best = 0.0
+    # The transcription can add or merge a word: "S&box" heard "S et boxe".
+    for size in range(max(1, len(target) - 1), len(target) + 2):
+        heard = words[:size]
+        # A name only close to the one heard must be followed by a pause, as when calling
+        # someone ("Mentant, ..."): "Cassette audio" or "Montant total" are not names.
+        if len(heard) < size or size - 1 not in pause:
+            continue
+        # "Le jeudi" is not "le jeu": the last word heard must be about as long as the name's.
+        if abs(len(heard[-1]) - len(target[-1])) > 1:
+            continue
+        ratio = SequenceMatcher(None, "".join(heard), joined_alias).ratio()
+        if ratio >= _FUZZY_RATIO:
+            best = max(best, ratio)
+    return best
 
 
 def route(text: str, projects: list[Project]) -> Project | None:
@@ -104,8 +116,8 @@ def route(text: str, projects: list[Project]) -> Project | None:
             break
         shifted = {i - start for i in pause if i >= start}
         for project in projects:
-            for alias in [project.name, *project.aliases]:
-                score = _score(words[start:], shifted, normalize(alias))
+            for alias in {v for a in [project.name, *project.aliases] for v in _variants(a)}:
+                score = _score(words[start:], shifted, alias)
                 if score > best_score:
                     best, best_score = project, score
     return best
