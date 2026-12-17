@@ -21,7 +21,7 @@ import {Spectrum} from './spectrum.js';
 
 const BANDS = 24;
 const MAX_MESSAGES = 60;
-const STATES = ['loading', 'idle', 'listening', 'transcribing', 'thinking', 'speaking'];
+const STATES = ['loading', 'idle', 'listening', 'transcribing', 'thinking', 'speaking', 'permission'];
 
 // A function, not a constant: gettext only works once the extension object exists.
 function statusText(state) {
@@ -33,6 +33,7 @@ function statusText(state) {
         transcribing: _('Transcribing…'),
         thinking: _('Claude is thinking…'),
         speaking: _('Claude is speaking'),
+        permission: _('Claude is waiting for your answer'),
     };
     return texts[state] ?? state;
 }
@@ -42,6 +43,7 @@ const MIC_ICON = {
     transcribing: 'process-stop-symbolic',
     thinking: 'media-playback-stop-symbolic',
     speaking: 'media-playback-stop-symbolic',
+    permission: 'media-playback-stop-symbolic',
 };
 
 const CausetteIndicator = GObject.registerClass(
@@ -53,6 +55,7 @@ class CausetteIndicator extends PanelMenu.Button {
         this._assistantLabel = null;
         this._assistantText = '';
         this._scrollId = 0;
+        this._permissions = new Map();  // request id → its card's buttons
 
         this._icon = new St.Icon({
             gicon: this._gicon('causette-symbolic.svg'),
@@ -230,6 +233,12 @@ class CausetteIndicator extends PanelMenu.Button {
         case 'error':
             this._addMessage('error', event.message);
             break;
+        case 'permission':
+            this._addPermission(event);
+            break;
+        case 'permission_done':
+            this._settlePermission(event);
+            break;
         }
     }
 
@@ -261,6 +270,72 @@ class CausetteIndicator extends PanelMenu.Button {
             children[i].destroy();
         this._queueScroll();
         return label;
+    }
+
+    _addPermission(event) {
+        const card = new St.BoxLayout({
+            orientation: Clutter.Orientation.VERTICAL,
+            style_class: 'causette-msg causette-msg-permission',
+            x_expand: true,
+        });
+        const how = event.voice
+            ? _('Say “%s” or click Approve.').format(event.word)
+            : _('This one is approved with a click only.');
+        card.add_child(this._wrap(new St.Label({
+            text: `${event.tool} · ${how}`,
+            style_class: 'causette-permission-title',
+        })));
+        card.add_child(this._wrap(new St.Label({text: event.detail, style_class: 'causette-permission-detail'})));
+        const buttons = new St.BoxLayout({style_class: 'causette-permission-buttons'});
+        for (const [allow, label] of [[true, _('Approve')], [false, _('Refuse')]]) {
+            const button = new St.Button({
+                label,
+                style_class: `causette-permission-button${allow ? ' causette-permission-approve' : ''}`,
+                can_focus: true,
+            });
+            button.connect('clicked', () => {
+                buttons.reactive = false;
+                this._daemon.send({cmd: 'permission', id: event.id, allow});
+            });
+            buttons.add_child(button);
+        }
+        card.add_child(buttons);
+        this._addCard(card);
+        this._permissions.set(event.id, {card, buttons});
+        // Old messages are trimmed, and a new conversation clears them all.
+        card.connect('destroy', () => this._permissions.delete(event.id));
+        // The buttons are the only way to approve a command: show them.
+        this.menu.open();
+    }
+
+    _settlePermission(event) {
+        const entry = this._permissions.get(event.id);
+        if (!entry)
+            return;
+        this._permissions.delete(event.id);
+        entry.buttons.destroy();
+        const texts = {
+            voice: event.allow ? _('Approved by voice') : _('Refused by voice'),
+            click: event.allow ? _('Approved with a click') : _('Refused with a click'),
+            cancel: _('Cancelled'),
+        };
+        let text = texts[event.by] ?? (event.allow ? _('Approved') : _('Refused'));
+        if (event.by === 'voice' && event.heard)
+            text = _('%s (heard: “%s”)').format(text, event.heard);
+        entry.card.add_child(new St.Label({text, style_class: 'causette-permission-status'}));
+    }
+
+    _addCard(card) {
+        if (this._placeholder) {
+            this._placeholder.destroy();
+            this._placeholder = null;
+        }
+        this._messages.add_child(card);
+        // The card's height is only known once laid out: scroll after that.
+        const id = card.connect('notify::allocation', () => {
+            card.disconnect(id);
+            this._queueScroll();
+        });
     }
 
     _queueScroll() {

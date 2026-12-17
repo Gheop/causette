@@ -87,6 +87,43 @@
     color: #ff7b63;
     font-size: 0.85em;
 }
+.causette-msg-permission {
+    background-color: rgba(217, 119, 87, 0.12);
+    border: 1px solid rgba(217, 119, 87, 0.5);
+    spacing: 6px;
+}
+.causette-permission-title {
+    font-size: 0.9em;
+    font-weight: bold;
+}
+.causette-permission-detail {
+    font-family: monospace;
+    font-size: 0.85em;
+}
+.causette-permission-buttons {
+    spacing: 8px;
+}
+.causette-permission-button {
+    padding: 4px 14px;
+    border-radius: 99px;
+    background-color: rgba(255, 255, 255, 0.1);
+}
+.causette-permission-button:hover,
+.causette-permission-button:focus {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+.causette-permission-approve {
+    background-color: rgba(217, 119, 87, 0.7);
+}
+.causette-permission-approve:hover,
+.causette-permission-approve:focus {
+    background-color: rgba(217, 119, 87, 0.9);
+}
+.causette-permission-status {
+    color: #9a9996;
+    font-size: 0.85em;
+    font-style: italic;
+}
 
 .causette-partial {
     color: #c0bfbc;

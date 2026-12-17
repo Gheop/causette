@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Causette\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 10:14+0100\n"
+"POT-Creation-Date: 2026-12-17 13:57+0100\n"
 "PO-Revision-Date: 2026-12-17 10:11+0100\n"
 "Last-Translator: \n"
 "Language-Team: none\n"
@@ -57,39 +57,93 @@ msgstr "Claude réfléchit…"
 msgid "Claude is speaking"
 msgstr "Claude parle"
 
-#: extension/extension.js:108
+#: extension/extension.js:36
+msgid "Claude is waiting for your answer"
+msgstr "Claude attend ta réponse"
+
+#: extension/extension.js:111
 msgid "New conversation"
 msgstr "Nouvelle conversation"
 
-#: extension/extension.js:116
+#: extension/extension.js:119
 msgid "Preferences"
 msgstr "Préférences"
 
-#: extension/extension.js:133
+#: extension/extension.js:136
 msgid "Ask your question out loud or type it below."
 msgstr "Pose ta question à voix haute ou écris-la en bas."
 
-#: extension/extension.js:159 extension/extension.js:293
+#: extension/extension.js:162 extension/extension.js:368
 msgid "Talk"
 msgstr "Parler"
 
-#: extension/extension.js:166
+#: extension/extension.js:169
 msgid "Write to Claude…"
 msgstr "Écrire à Claude…"
 
-#: extension/extension.js:228
+#: extension/extension.js:231
 msgid "New conversation."
 msgstr "Nouvelle conversation."
 
-#: extension/extension.js:250
+#: extension/extension.js:259
 msgid "(interrupted)"
 msgstr "(interrompu)"
 
-#: extension/extension.js:292
+#: extension/extension.js:282
+#, javascript-format
+msgid "Say “%s” or click Approve."
+msgstr "Dis « %s » ou clique sur Accepter."
+
+#: extension/extension.js:283
+msgid "This one is approved with a click only."
+msgstr "Celle-ci ne s'accepte que d'un clic."
+
+#: extension/extension.js:290
+msgid "Approve"
+msgstr "Accepter"
+
+#: extension/extension.js:290
+msgid "Refuse"
+msgstr "Refuser"
+
+#: extension/extension.js:318
+msgid "Approved by voice"
+msgstr "Accepté à la voix"
+
+#: extension/extension.js:318
+msgid "Refused by voice"
+msgstr "Refusé à la voix"
+
+#: extension/extension.js:319
+msgid "Approved with a click"
+msgstr "Accepté d'un clic"
+
+#: extension/extension.js:319
+msgid "Refused with a click"
+msgstr "Refusé d'un clic"
+
+#: extension/extension.js:320
+msgid "Cancelled"
+msgstr "Annulé"
+
+#: extension/extension.js:322
+msgid "Approved"
+msgstr "Accepté"
+
+#: extension/extension.js:322
+msgid "Refused"
+msgstr "Refusé"
+
+#: extension/extension.js:324
+#, javascript-format
+msgid "%s (heard: “%s”)"
+msgstr "%s (entendu : « %s »)"
+
+#: extension/extension.js:367
 msgid "Finish the sentence"
 msgstr "Finir la phrase"
 
-#: extension/extension.js:293
+#: extension/extension.js:368
 msgid "Interrupt"
 msgstr "Interrompre"
 
@@ -131,42 +185,42 @@ msgstr ""
 msgid "Cancel"
 msgstr "Annuler"
 
-#: backend/src/causette/claude.py:29
+#: backend/src/causette/claude.py:37
 msgid "claude CLI not found: set claude_bin in ~/.config/causette/config.toml"
 msgstr ""
 "CLI claude introuvable : renseigner claude_bin dans ~/.config/causette/"
 "config.toml"
 
-#: backend/src/causette/claude.py:131
+#: backend/src/causette/claude.py:170
 msgid "Claude error"
 msgstr "Erreur de Claude"
 
-#: backend/src/causette/claude.py:145
+#: backend/src/causette/claude.py:184
 #, python-brace-format
 msgid "Claude stopped (code {code}), see ~/.local/state/causette/claude.log"
 msgstr ""
 "Claude s'est arrêté (code {code}), voir ~/.local/state/causette/claude.log"
 
-#: backend/src/causette/daemon.py:118
+#: backend/src/causette/daemon.py:129
 #, python-brace-format
 msgid "Loading failed: {err}"
 msgstr "Chargement impossible : {err}"
 
-#: backend/src/causette/daemon.py:129
+#: backend/src/causette/daemon.py:140
 #, python-brace-format
 msgid "Transcription unavailable: {err}"
 msgstr "Transcription indisponible : {err}"
 
-#: backend/src/causette/daemon.py:217
+#: backend/src/causette/daemon.py:231
 msgid "Transcription is not ready."
 msgstr "La transcription n'est pas prête."
 
-#: backend/src/causette/daemon.py:241
+#: backend/src/causette/daemon.py:255
 #, python-brace-format
 msgid "Microphone unavailable: {err}"
 msgstr "Micro inaccessible : {err}"
 
-#: backend/src/causette/daemon.py:266
+#: backend/src/causette/daemon.py:280
 msgid "The microphone stopped."
 msgstr "Le micro s'est arrêté."
 

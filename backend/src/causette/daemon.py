@@ -6,6 +6,7 @@ Standard input, one command per line:
   {"cmd": "stop"}     stop everything
   {"cmd": "say", "text": "..."}   message typed on the keyboard
   {"cmd": "reset"}    new conversation
+  {"cmd": "permission", "id": "...", "allow": true|false}   answer to a permission request
   {"cmd": "quit"}
 
 Standard output, one event per line:
@@ -15,6 +16,10 @@ Standard output, one event per line:
   {"ev": "user", "text": "..."}      sentence sent to Claude
   {"ev": "assistant_start"} / {"ev": "assistant_delta", "text": "..."} / {"ev": "assistant_end", "text": "..."}
   {"ev": "reset"} / {"ev": "error", "message": "..."}
+  {"ev": "permission", "id": "...", "tool": "...", "detail": "...", "voice": true|false, "word": "..."}
+      project mode: a tool waits for approval (voice: it can be approved out loud)
+  {"ev": "permission_done", "id": "...", "allow": true|false, "by": "voice|click|cancel", "heard": "..."}
+States also include "permission": Claude waits for an answer.
 """
 
 import json
@@ -29,7 +34,7 @@ from collections import deque
 
 import numpy as np
 
-from . import aec, config, procs
+from . import aec, config, permissions, procs
 from .claude import ClaudeSession
 from .i18n import _
 from .spectrum import BANDS, Spectrum
@@ -84,7 +89,7 @@ class Daemon:
         self.stt = Stt(cfg)
         self.speaker = Speaker(cfg, on_levels=lambda bands: emit("levels", src="voice", bands=bands),
                                on_start=self._on_speech_start, on_done=self._on_speech_done)
-        self.claude = ClaudeSession(cfg, self._on_delta, self._on_reply, self._on_error)
+        self.claude = ClaudeSession(cfg, self._on_delta, self._on_reply, self._on_error, self._on_permission)
         self.aec = aec.EchoCancel(cfg)
         self.listen_id = 0  # changing this number stops the listening and transcription in progress
         self.end_now = False
@@ -92,6 +97,12 @@ class Daemon:
         # without showing the microphone or counting the wait time.
         self.watching = False
         self.loaded = threading.Event()
+        # Project mode: permission requests waiting, oldest first. Only the first one
+        # is asked out loud; the window can answer any of them.
+        self.requests: deque = deque()
+        self.asking = False  # the voice is saying a permission question
+        self.answering: str | None = None  # request whose spoken answer the microphone awaits
+        self.turn_open = False  # Claude has not finished its reply yet
 
     # States
 
@@ -157,6 +168,8 @@ class Daemon:
             if text:
                 self.interrupt()
                 self.user_turn(text)
+        elif cmd == "permission":
+            self._decide(str(msg.get("id", "")), bool(msg.get("allow")), "click")
         elif cmd == "reset":
             self.interrupt()
             self.set_state("idle")
@@ -168,6 +181,7 @@ class Daemon:
     def interrupt(self) -> None:
         with self.lock:
             self.listen_id += 1
+        self._refuse_all()
         self._cut_claude()
 
     def _cut_claude(self) -> None:
@@ -344,7 +358,8 @@ class Daemon:
             return
         if not speech:
             emit("partial", text="")
-            self.set_state("idle")
+            if not self._answer_heard(""):
+                self.set_state("idle")
             return
         self._finish(lid, np.concatenate(frames), live.text)
 
@@ -360,6 +375,8 @@ class Daemon:
         if lid != self.listen_id:
             return
         emit("partial", text="")
+        if self._answer_heard(text):
+            return
         if not text:
             self.set_state("idle")
             return
@@ -368,6 +385,8 @@ class Daemon:
     # Claude's turn
 
     def user_turn(self, text: str) -> None:
+        with self.lock:
+            self.turn_open = True
         emit("user", text=text)
         self.set_state("thinking")
         emit("assistant_start")
@@ -383,6 +402,8 @@ class Daemon:
         self.speaker.feed(delta)
 
     def _on_reply(self, text: str) -> None:
+        with self.lock:
+            self.turn_open = False
         emit("assistant_end", text=text)
         self.speaker.flush()
 
@@ -391,14 +412,34 @@ class Daemon:
         emit("error", message=message)
         with self.lock:
             self.listen_id += 1
+            self.turn_open = False
+        self._refuse_all()
         self.speaker.stop()
         self.set_state("idle")
 
     def _on_speech_start(self) -> None:
         self.aec.far_started()
-        self.set_state("speaking")
+        if not self.asking:
+            self.set_state("speaking")
 
     def _on_speech_done(self) -> None:
+        with self.lock:
+            asking, self.asking = self.asking, False
+            head = self.requests[0] if self.requests else None
+            turn_open = self.turn_open
+        if asking and head is not None:
+            if head["voice"]:
+                self._listen_for_answer(head["id"])
+            return  # otherwise the window answers
+        if head is not None:
+            self._ask(head)
+            return
+        if turn_open and self.state in ("permission", "thinking", "speaking"):
+            # Claude carries on after a permission: back to its turn.
+            self.set_state("thinking")
+            if self.cfg.barge_in:
+                self._start_watching()
+            return
         if self.state not in ("thinking", "speaking"):
             return
         with self.lock:
@@ -413,6 +454,100 @@ class Daemon:
             self.set_state("listening")
         else:
             self.start_listening()
+
+    # Permissions (project mode)
+
+    def _on_permission(self, request_id: str, tool: str, tool_input: dict) -> None:
+        """Called by Claude's thread: must not wait for the answer."""
+        project = self.cfg.project
+        request = {"id": request_id, "tool": tool, "input": tool_input,
+                   "voice": permissions.voice_allowed(tool, tool_input, project)}
+        with self.lock:
+            self.requests.append(request)
+            first = len(self.requests) == 1
+            # Claude is waiting: nothing to cut off by voice until it is answered.
+            self.listen_id += 1
+            self.watching = False
+        log.info("permission asked: %s %r (voice: %s)", tool, permissions.describe(tool, tool_input, project),
+                 request["voice"])
+        emit("permission", id=request_id, tool=tool, detail=permissions.describe(tool, tool_input, project),
+             voice=request["voice"], word=self.cfg.voice_text("approve_word"))
+        if first:
+            # Say what Claude wrote so far; the end of that speech asks the question.
+            self.speaker.flush()
+
+    def _ask(self, request: dict) -> None:
+        cfg, tool, tool_input = self.cfg, request["tool"], request["input"]
+        target = permissions.spoken_target(tool, tool_input, cfg.project)
+        if request["voice"]:
+            text = cfg.voice_text("ask_voice", target=target)
+        else:
+            if tool == "Bash":
+                action = cfg.voice_text("run")
+            elif tool in ("Write", "Edit", "MultiEdit", "NotebookEdit"):
+                action = cfg.voice_text("edit", target=target)
+            else:
+                action = cfg.voice_text("use", target=tool)
+            text = cfg.voice_text("ask_click", action=action)
+        with self.lock:
+            self.asking = True
+        self.set_state("permission")
+        self.speaker.feed(text)
+        self.speaker.flush()
+
+    def _listen_for_answer(self, request_id: str) -> None:
+        """A listening of its own, opened once the question is said: the question's echo
+        and the end of Claude's reply never count as the answer."""
+        with self.lock:
+            if not self.requests or self.requests[0]["id"] != request_id:
+                return
+            self.listen_id += 1
+            lid = self.listen_id
+            self.end_now = False
+            self.watching = False
+            self.answering = request_id
+        threading.Thread(target=self._listen, args=(lid,), daemon=True, name="answer").start()
+
+    def _answer_heard(self, text: str) -> bool:
+        """Settle the request awaiting a spoken answer; False if none was."""
+        with self.lock:
+            request_id, self.answering = self.answering, None
+        if request_id is None:
+            return False
+        allow = permissions.is_approval(text, self.cfg.voice_text("approve_word"))
+        log.info("permission %s by voice: %r", "approved" if allow else "refused", text)
+        self._decide(request_id, allow, "voice", heard=text)
+        return True
+
+    def _decide(self, request_id: str, allow: bool, by: str, heard: str = "") -> None:
+        with self.lock:
+            request = next((r for r in self.requests if r["id"] == request_id), None)
+            if request is None:
+                return
+            was_first = request is self.requests[0]
+            self.requests.remove(request)
+            if self.answering == request_id:
+                self.answering = None
+                self.listen_id += 1  # the window answered while the microphone waited
+            if was_first:
+                self.asking = False
+        self.claude.answer_permission(request_id, allow, request["input"])
+        emit("permission_done", id=request_id, allow=allow, by=by, heard=heard)
+        if was_first and by != "cancel":
+            self.speaker.stop()  # a click can come while the question is still being said
+            self.set_state("thinking")
+            self.speaker.feed(self.cfg.voice_text("approved" if allow else "refused"))
+            self.speaker.flush()  # its end asks the next request or goes back to Claude's turn
+
+    def _refuse_all(self) -> None:
+        """Interrupting, starting over or an error refuses whatever is still waiting."""
+        with self.lock:
+            waiting = [r["id"] for r in self.requests]
+        for request_id in waiting:
+            self._decide(request_id, False, "cancel")
+        with self.lock:
+            self.asking = False
+            self.answering = None
 
     def shutdown(self) -> None:
         with self.lock:
