@@ -98,8 +98,8 @@ def _score(words: list[str], pause: set[int], alias: str) -> float:
         # someone ("Mentant, ..."): "Cassette audio" or "Montant total" are not names.
         if len(heard) < size or size - 1 not in pause:
             continue
-        # "Le jeudi" is not "le jeu": the last word heard must be about as long as the name's.
-        if abs(len(heard[-1]) - len(target[-1])) > 1:
+        # "Le jeudi" is not "le jeu": word for word, the last one must be about as long.
+        if size == len(target) and abs(len(heard[-1]) - len(target[-1])) > 1:
             continue
         ratio = SequenceMatcher(None, "".join(heard), joined_alias).ratio()
         if ratio >= _FUZZY_RATIO:
