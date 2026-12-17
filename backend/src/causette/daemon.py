@@ -31,10 +31,11 @@ import sys
 import threading
 import time
 from collections import deque
+from dataclasses import replace
 
 import numpy as np
 
-from . import aec, config, permissions, procs
+from . import aec, config, permissions, procs, projects
 from .claude import ClaudeSession
 from .i18n import _
 from .spectrum import BANDS, Spectrum
@@ -89,7 +90,11 @@ class Daemon:
         self.stt = Stt(cfg)
         self.speaker = Speaker(cfg, on_levels=lambda bands: emit("levels", src="voice", bands=bands),
                                on_start=self._on_speech_start, on_done=self._on_speech_done)
-        self.claude = ClaudeSession(cfg, self._on_delta, self._on_reply, self._on_error, self._on_permission)
+        # One Claude per project, started the first time it is addressed; without
+        # projects, a single plain conversation (name "").
+        self.projects = projects.parse(cfg.projects, cfg.project, cfg.project_session)
+        self.sessions: dict[str, ClaudeSession] = {}
+        self.current = self.projects[0].name if self.projects else ""
         self.aec = aec.EchoCancel(cfg)
         self.listen_id = 0  # changing this number stops the listening and transcription in progress
         self.end_now = False
@@ -122,6 +127,7 @@ class Daemon:
         try:
             self.speaker.load()
             threading.Thread(target=self._load_stt, daemon=True, name="stt-load").start()
+            emit("project", name=self.current, names=[p.name for p in self.projects])
             self.claude.start()
             self.stt.live_ready.wait()
         except Exception as err:
@@ -174,7 +180,7 @@ class Daemon:
             self.interrupt()
             self.set_state("idle")
             emit("reset")
-            threading.Thread(target=self.claude.reset, daemon=True).start()
+            threading.Thread(target=self._reset_sessions, daemon=True).start()
         else:
             log.warning("unknown command: %r", msg)
 
@@ -185,7 +191,8 @@ class Daemon:
         self._cut_claude()
 
     def _cut_claude(self) -> None:
-        self.claude.interrupt()
+        for session in list(self.sessions.values()):
+            session.interrupt()
         self.speaker.stop()
         emit("levels", src="voice", bands=_SILENT)
 
@@ -385,8 +392,15 @@ class Daemon:
     # Claude's turn
 
     def user_turn(self, text: str) -> None:
+        addressed = projects.route(text, self.projects) if len(self.projects) > 1 else None
         with self.lock:
             self.turn_open = True
+            switched = addressed is not None and addressed.name != self.current
+            if switched:
+                self.current = addressed.name
+        if switched:
+            log.info("project: %s", self.current)
+            emit("project", name=self.current, names=[p.name for p in self.projects])
         emit("user", text=text)
         self.set_state("thinking")
         emit("assistant_start")
@@ -455,13 +469,46 @@ class Daemon:
         else:
             self.start_listening()
 
+    # Claude sessions
+
+    @property
+    def claude(self) -> ClaudeSession:
+        """The session of the project addressed last (the only one without projects)."""
+        return self._session(self.current)
+
+    def _project(self, name: str) -> projects.Project:
+        return next(p for p in self.projects if p.name == name)
+
+    def _session(self, name: str) -> ClaudeSession:
+        with self.lock:
+            session = self.sessions.get(name)
+            if session is None:
+                cfg = self.cfg
+                if name:
+                    project = self._project(name)
+                    cfg = replace(self.cfg, project=project.path, project_session=project.session)
+                session = ClaudeSession(
+                    cfg, self._on_delta, self._on_reply, self._on_error,
+                    lambda request_id, tool, tool_input: self._on_permission(name, request_id, tool, tool_input))
+                self.sessions[name] = session
+            return session
+
+    def _reset_sessions(self) -> None:
+        """New conversation: every project starts over from a fresh copy of its latest session."""
+        with self.lock:
+            sessions = list(self.sessions.values())
+            self.sessions.clear()
+        for session in sessions:
+            session.close()
+        self.claude.start()
+
     # Permissions (project mode)
 
-    def _on_permission(self, request_id: str, tool: str, tool_input: dict) -> None:
+    def _on_permission(self, name: str, request_id: str, tool: str, tool_input: dict) -> None:
         """Called by Claude's thread: must not wait for the answer."""
-        project = self.cfg.project
-        request = {"id": request_id, "tool": tool, "input": tool_input,
-                   "voice": permissions.voice_allowed(tool, tool_input, project)}
+        project = self._project(name).path
+        request = {"id": request_id, "tool": tool, "input": tool_input, "project": name,
+                   "session": self.sessions[name], "voice": permissions.voice_allowed(tool, tool_input, project)}
         with self.lock:
             self.requests.append(request)
             first = len(self.requests) == 1
@@ -471,16 +518,19 @@ class Daemon:
         log.info("permission asked: %s %r (voice: %s)", tool, permissions.describe(tool, tool_input, project),
                  request["voice"])
         emit("permission", id=request_id, tool=tool, detail=permissions.describe(tool, tool_input, project),
-             voice=request["voice"], word=self.cfg.voice_text("approve_word"))
+             voice=request["voice"], word=self.cfg.voice_text("approve_word"),
+             project=name if len(self.projects) > 1 else "")
         if first:
             # Say what Claude wrote so far; the end of that speech asks the question.
             self.speaker.flush()
 
     def _ask(self, request: dict) -> None:
         cfg, tool, tool_input = self.cfg, request["tool"], request["input"]
-        target = permissions.spoken_target(tool, tool_input, cfg.project)
+        target = permissions.spoken_target(tool, tool_input, self._project(request["project"]).path)
+        # With several projects, say which one asks.
+        who = request["project"] if len(self.projects) > 1 else "Claude"
         if request["voice"]:
-            text = cfg.voice_text("ask_voice", target=target)
+            text = cfg.voice_text("ask_voice", who=who, target=target)
         else:
             if tool == "Bash":
                 action = cfg.voice_text("run")
@@ -488,7 +538,7 @@ class Daemon:
                 action = cfg.voice_text("edit", target=target)
             else:
                 action = cfg.voice_text("use", target=tool)
-            text = cfg.voice_text("ask_click", action=action)
+            text = cfg.voice_text("ask_click", who=who, action=action)
         with self.lock:
             self.asking = True
         self.set_state("permission")
@@ -531,7 +581,7 @@ class Daemon:
                 self.listen_id += 1  # the window answered while the microphone waited
             if was_first:
                 self.asking = False
-        self.claude.answer_permission(request_id, allow, request["input"])
+        request["session"].answer_permission(request_id, allow, request["input"])
         emit("permission_done", id=request_id, allow=allow, by=by, heard=heard)
         if was_first and by != "cancel":
             self.speaker.stop()  # a click can come while the question is still being said
@@ -553,7 +603,8 @@ class Daemon:
         with self.lock:
             self.listen_id += 1
         self.speaker.stop()
-        self.claude.close()
+        for session in list(self.sessions.values()):
+            session.close()
         self.aec.stop()
 
 

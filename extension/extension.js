@@ -101,7 +101,8 @@ class CausetteIndicator extends PanelMenu.Button {
         const header = new St.BoxLayout({style_class: 'causette-header'});
         header.add_child(new St.Icon({gicon: this._gicon('causette-symbolic.svg'), icon_size: 20}));
         const titles = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
-        titles.add_child(new St.Label({text: 'Causette', style_class: 'causette-title'}));
+        this._title = new St.Label({text: 'Causette', style_class: 'causette-title'});
+        titles.add_child(this._title);
         this._status = new St.Label({style_class: 'causette-status'});
         titles.add_child(this._status);
         header.add_child(titles);
@@ -233,6 +234,10 @@ class CausetteIndicator extends PanelMenu.Button {
         case 'error':
             this._addMessage('error', event.message);
             break;
+        case 'project':
+            // Several projects: show which one the next sentence goes to.
+            this._title.text = event.names?.length > 1 ? `Causette · ${event.name}` : 'Causette';
+            break;
         case 'permission':
             this._addPermission(event);
             break;
@@ -282,7 +287,7 @@ class CausetteIndicator extends PanelMenu.Button {
             ? _('Say “%s” or click Approve.').format(event.word)
             : _('This one is approved with a click only.');
         card.add_child(this._wrap(new St.Label({
-            text: `${event.tool} · ${how}`,
+            text: [event.project, event.tool, how].filter(Boolean).join(' · '),
             style_class: 'causette-permission-title',
         })));
         card.add_child(this._wrap(new St.Label({text: event.detail, style_class: 'causette-permission-detail'})));

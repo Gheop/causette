@@ -2,7 +2,7 @@
 
 import os
 import tomllib
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 CONFIG_PATH = Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")).expanduser() / "causette" / "config.toml"
@@ -53,8 +53,8 @@ LANGUAGES = {
 VOICE_TEXTS = {
     "en": {
         "approve_word": "approve",
-        "ask_voice": "Claude wants to edit {target}. I'm listening.",
-        "ask_click": "Claude wants to {action}. Please answer in the window.",
+        "ask_voice": "{who} wants to edit {target}. I'm listening.",
+        "ask_click": "{who} wants to {action}. Please answer in the window.",
         "run": "run a command",
         "edit": "edit {target}",
         "use": "use {target}",
@@ -63,8 +63,8 @@ VOICE_TEXTS = {
     },
     "fr": {
         "approve_word": "valide",
-        "ask_voice": "Claude veut modifier {target}. Je t'écoute.",
-        "ask_click": "Claude veut {action}. Ça se décide dans la fenêtre.",
+        "ask_voice": "{who} veut modifier {target}. Je t'écoute.",
+        "ask_click": "{who} veut {action}. Ça se décide dans la fenêtre.",
         "run": "lancer une commande",
         "edit": "modifier {target}",
         "use": "utiliser {target}",
@@ -81,8 +81,10 @@ class Config:
     claude_bin: str = ""  # empty: ~/.local/bin/claude, then the PATH
     tools: str = ""  # Claude Code tools ("" = none, "WebSearch", ...)
     system_prompt_extra: str = ""
-    # Project mode: talk to Claude Code in this folder, with its tools and its CLAUDE.md,
-    # in a copy of its latest session (or of project_session, an id or a name).
+    # Project mode: talk to Claude Code in a project folder, with its tools and its
+    # CLAUDE.md, in a copy of its latest session. [projects] lists several, each a
+    # folder or a table {path, aliases, session}; project is the single-project form.
+    projects: dict = field(default_factory=dict)
     project: str = ""
     project_session: str = ""
     approve_word: str = ""  # empty: "valide" in French, "approve" in English

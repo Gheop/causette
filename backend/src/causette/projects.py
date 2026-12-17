@@ -1,0 +1,111 @@
+"""Project mode with several projects: which one a sentence is addressed to.
+
+The user starts a sentence with a project's name ("Mantan, où en sont les
+tests ?"). Transcription often garbles names ("Mentant", "Ses box"), so the
+first words are compared to the name and its aliases with some tolerance.
+A sentence without a name goes to the project addressed last.
+"""
+
+import logging
+import os
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+
+log = logging.getLogger(__name__)
+
+# Words that can come before the name: "Dis Mantan, ...", "OK sbox, ...".
+_FILLERS = {"dis", "dit", "hey", "he", "eh", "ok", "okay", "alors", "bon", "et", "salut", "allo", "so", "and"}
+# Below this length, a fuzzy match is too likely to catch an ordinary word.
+_FUZZY_MIN_LEN = 4
+_FUZZY_RATIO = 0.7
+
+
+@dataclass
+class Project:
+    name: str
+    path: str
+    session: str = ""
+    aliases: list[str] = field(default_factory=list)
+
+
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFD", text.lower())
+    return "".join(c for c in text if unicodedata.category(c) != "Mn")
+
+
+def normalize(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", _fold(text)))
+
+
+def _tokens(text: str) -> tuple[list[str], set[int]]:
+    """Words, and the positions of those followed by punctuation."""
+    words, pause = [], set()
+    for token in re.findall(r"[a-z0-9]+|[,;:!?.]", _fold(text)):
+        if token[0].isalnum():
+            words.append(token)
+        elif words:
+            pause.add(len(words) - 1)
+    return words, pause
+
+
+def parse(projects: dict, single: str = "", single_session: str = "") -> list[Project]:
+    """Read [projects] from the config. A value is a folder, or a table with path,
+    aliases and session. The older single `project` setting still works."""
+    result = []
+    for name, value in (projects or {}).items():
+        if isinstance(value, str):
+            value = {"path": value}
+        if not isinstance(value, dict) or not value.get("path"):
+            log.warning("project %r ignored: give a folder, or a table with path", name)
+            continue
+        path = os.path.expanduser(str(value["path"]))
+        aliases = value.get("aliases", [])
+        aliases = [str(a) for a in ([aliases] if isinstance(aliases, str) else aliases)]
+        result.append(Project(name=str(name), path=path, session=str(value.get("session", "")),
+                              aliases=aliases))
+    if not result and single:
+        path = os.path.expanduser(single)
+        result.append(Project(name=os.path.basename(os.path.normpath(path)), path=path, session=single_session))
+    return result
+
+
+def _score(words: list[str], pause: set[int], alias: str) -> float:
+    target = alias.split()
+    if not target or len(words) < len(target):
+        return 0.0
+    head = " ".join(words[:len(target)])
+    if head == alias:
+        return 1.0
+    # A name split differently by the transcription ("s box", "sbox") still counts.
+    if head.replace(" ", "") == alias.replace(" ", ""):
+        return 0.99
+    # A name only close to the one heard must be followed by a pause, as when calling
+    # someone ("Mentant, ..."): "Cassette audio" or "Les box internet" are not names.
+    if len(target) - 1 not in pause:
+        return 0.0
+    joined_alias = alias.replace(" ", "")
+    if len(joined_alias) < _FUZZY_MIN_LEN:
+        return 0.0
+    # "Le jeudi" is not "le jeu": the last word heard must be about as long as the name's.
+    if abs(len(head.split()[-1]) - len(target[-1])) > 1:
+        return 0.0
+    ratio = SequenceMatcher(None, head.replace(" ", ""), joined_alias).ratio()
+    return ratio if ratio >= _FUZZY_RATIO else 0.0
+
+
+def route(text: str, projects: list[Project]) -> Project | None:
+    """The project the sentence starts with, or None if it names none."""
+    words, pause = _tokens(text)
+    best, best_score = None, 0.0
+    for start in (0, 1):
+        if start == 1 and (not words or words[0] not in _FILLERS):
+            break
+        shifted = {i - start for i in pause if i >= start}
+        for project in projects:
+            for alias in [project.name, *project.aliases]:
+                score = _score(words[start:], shifted, normalize(alias))
+                if score > best_score:
+                    best, best_score = project, score
+    return best
