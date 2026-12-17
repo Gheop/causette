@@ -4,13 +4,14 @@ __pycache__/
 .venv/
 *.egg-info/
 
-# Modèles et voix téléchargés (gros fichiers)
+# Downloaded models and voices (large files)
 *.onnx
 *.onnx.json
 models/
 
-# Zip d'extension
+# Extension zip
 *.shell-extension.zip
 
-# Schéma GSettings compilé par install.sh
+# Built by install.sh
 gschemas.compiled
+extension/locale/

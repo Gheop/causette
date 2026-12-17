@@ -1,12 +1,12 @@
-// Les barres qui bougent : niveaux par bande de fréquence calculés par le
-// démon (environ 30 fois par seconde), dessinés en miroir autour du milieu.
+// The moving bars: levels per frequency band computed by the daemon (about
+// 30 times a second), drawn mirrored around the middle.
 
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 const COLORS = {
-    mic: [0.98, 0.98, 0.96],    // ta voix : blanc cassé
-    voice: [0.85, 0.47, 0.34],  // celle de Claude : orange #D97757
+    mic: [0.98, 0.98, 0.96],    // the user's voice: off-white
+    voice: [0.85, 0.47, 0.34],  // Claude's voice: orange #D97757
 };
 
 export const Spectrum = GObject.registerClass(
@@ -42,7 +42,7 @@ class CausetteSpectrum extends St.DrawingArea {
             const half = Math.max(bar / 2, level * (middle - 1));
             const x = i * slot + (slot - bar) / 2;
             cr.setSourceRGBA(r, g, b, 0.35 + 0.65 * level);
-            // Barre aux bouts arrondis : un rectangle et deux demi-cercles.
+            // Bar with rounded ends: a rectangle and two half circles.
             const radius = bar / 2;
             cr.newSubPath();
             cr.arc(x + radius, middle - half + radius, radius, Math.PI, 0);

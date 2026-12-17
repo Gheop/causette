@@ -1,4 +1,4 @@
-"""Voix de Claude : Piper phrase par phrase, joué par pacat au rythme du son."""
+"""Claude's voice: Piper sentence by sentence, played by pacat at the pace of the audio."""
 
 import logging
 import queue
@@ -16,13 +16,13 @@ from .spectrum import Spectrum
 log = logging.getLogger(__name__)
 
 _SENTENCE_END = re.compile(r"(?<=[.!?…:;])\s+|\n+")
-_MIN_SENTENCE = 25  # en dessous, on attend la phrase suivante pour la coller
+_MIN_SENTENCE = 25  # below this, wait for the next sentence and join them
 _CHUNK_S = 0.02
-_LEAD_CHUNKS = 10  # 200 ms d'avance dans pacat, contre les coupures
+_LEAD_CHUNKS = 10  # 200 ms ahead in pacat, against dropouts
 
 
 def speakable(text: str) -> str:
-    """Retire ce qu'une synthèse vocale lirait mal."""
+    """Remove what a speech synthesizer would read badly."""
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
     text = re.sub(r"https?://\S+", "un lien", text)
     text = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", text, flags=re.MULTILINE)
@@ -33,10 +33,10 @@ def speakable(text: str) -> str:
 
 
 class Speaker:
-    """Reçoit le texte au fil de l'eau, le dit, et publie les niveaux du son joué.
+    """Receives text as it streams in, speaks it, and publishes the levels of the audio played.
 
-    on_levels(bands) : appelé toutes les 20 ms pendant que le son sort.
-    on_start() : premier son d'un tour. on_done() : tout est dit après flush().
+    on_levels(bands): called every 20 ms while audio is playing.
+    on_start(): first sound of a turn. on_done(): everything is said after flush().
     """
 
     def __init__(self, cfg, on_levels, on_start, on_done):
@@ -52,7 +52,7 @@ class Speaker:
         self._generation = 0
         self._lock = threading.Lock()
         self._player: subprocess.Popen | None = None
-        self.sink = ""  # sortie imposée (celle de l'annulation d'écho), sinon speaker_device
+        self.sink = ""  # forced output (the echo cancellation one), otherwise speaker_device
         threading.Thread(target=self._synth_loop, daemon=True, name="synth").start()
         threading.Thread(target=self._play_loop, daemon=True, name="play").start()
 
@@ -62,9 +62,9 @@ class Speaker:
         self.voice = PiperVoice.load(self.cfg.voice)
         self.rate = self.voice.config.sample_rate
         self.syn_config = SynthesisConfig(length_scale=1.0 / max(self.cfg.voice_speed, 0.3))
-        log.info("Voix chargée : %s", self.cfg.voice)
+        log.info("Voice loaded: %s", self.cfg.voice)
 
-    # Côté texte (appelé par le fil de Claude)
+    # Text side (called by Claude's thread)
 
     def feed(self, delta: str) -> None:
         with self._lock:
@@ -81,7 +81,7 @@ class Speaker:
                 self._text = pending + " " + self._text
 
     def flush(self) -> None:
-        """Fin de la réponse : dit le reste puis appelle on_done."""
+        """End of the reply: say the rest, then call on_done."""
         with self._lock:
             rest, self._text = self._text.strip(), ""
             if rest:
@@ -89,14 +89,14 @@ class Speaker:
             self._sentences.put((self._generation, None))
 
     def stop(self) -> None:
-        """Coupe la parole tout de suite et oublie ce qui restait à dire."""
+        """Stop speaking right away and forget what was left to say."""
         with self._lock:
             self._generation += 1
             self._text = ""
             player, self._player = self._player, None
         procs.stop(player, timeout=0.3)
 
-    # Fils internes
+    # Internal threads
 
     def _synth_loop(self) -> None:
         while True:
@@ -112,11 +112,11 @@ class Speaker:
             try:
                 chunks = list(self.voice.synthesize(text, syn_config=self.syn_config))
             except Exception:
-                log.exception("Piper n'a pas pu dire : %r", text)
+                log.exception("Piper could not say: %r", text)
                 continue
             if chunks and gen == self._generation:
                 pcm = np.concatenate([np.frombuffer(c.audio_int16_bytes, np.int16) for c in chunks])
-                # Un souffle entre deux phrases, comme à l'oral.
+                # A breath between two sentences, as in speech.
                 pcm = np.concatenate([pcm, np.zeros(int(self.rate * 0.18), np.int16)])
                 self._audio.put((gen, pcm))
 
@@ -131,11 +131,11 @@ class Speaker:
         return proc
 
     def _play_loop(self) -> None:
-        """Écrit le son dans pacat avec 200 ms d'avance et publie les niveaux
-        de chaque tranche de 20 ms au moment où elle sort du haut-parleur."""
+        """Write audio to pacat 200 ms ahead and publish the levels of each
+        20 ms chunk at the moment it comes out of the speaker."""
         spectrum = Spectrum(self.rate)
         step = int(self.rate * _CHUNK_S)
-        backlog: deque = deque()  # tranches écrites, pas encore « entendues »
+        backlog: deque = deque()  # chunks written, not yet "heard"
         turn_gen = -1
         player = None
         t0 = 0.0
@@ -153,7 +153,7 @@ class Speaker:
 
         while True:
             if turn_gen != self._generation and player is not None:
-                # stop() a tué pacat : on repart de zéro.
+                # stop() killed pacat: start from scratch.
                 backlog.clear()
                 player = None
                 spectrum.reset()
@@ -205,7 +205,7 @@ class Speaker:
                 self.on_start()
             now = time.monotonic()
             if not backlog and now > t0 + emitted * _CHUNK_S:
-                # La synthèse a pris du retard et pacat s'est vidé : recaler.
+                # Synthesis fell behind and pacat ran dry: realign.
                 t0 = now - emitted * _CHUNK_S
             for i in range(0, len(pcm), step):
                 if gen != self._generation:

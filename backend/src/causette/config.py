@@ -1,4 +1,4 @@
-"""Réglages du démon, lus dans ~/.config/causette/config.toml."""
+"""Daemon settings, read from ~/.config/causette/config.toml."""
 
 import os
 import tomllib
@@ -27,32 +27,32 @@ dis les choses comme à l'oral.
 class Config:
     # Claude
     model: str = "sonnet"
-    claude_bin: str = ""  # vide : ~/.local/bin/claude puis le PATH
-    tools: str = ""  # outils de Claude Code ("" = aucun, "WebSearch", ...)
+    claude_bin: str = ""  # empty: ~/.local/bin/claude, then the PATH
+    tools: str = ""  # Claude Code tools ("" = none, "WebSearch", ...)
     system_prompt_extra: str = ""
 
-    # Voix
+    # Voice
     voice: str = str(DATA_DIR / "voices" / "fr_FR-siwis-medium.onnx")
     voice_speed: float = 1.0
 
     # Transcription
-    stt_engine: str = "cohere"  # "cohere" (Cohere Transcribe 2 Nano) ou "vosk" (secours)
-    cohere_model: str = ""  # vide : modèles de Causette, puis celui de l'app Minutes
+    stt_engine: str = "cohere"  # "cohere" (Cohere Transcribe 2 Nano) or "vosk" (fallback)
+    cohere_model: str = ""  # empty: Causette's models, then the Minutes app's
     stt_threads: int = 8
     language: str = "fr"
     vosk_model: str = str(DATA_DIR / "models" / "vosk-model-small-fr-0.22")
 
-    # Périphériques PipeWire/PulseAudio ("" = ceux par défaut)
+    # PipeWire/PulseAudio devices ("" = the defaults)
     mic_device: str = ""
     speaker_device: str = ""
 
-    # Tours de parole
-    silence_ms: int = 900  # silence qui clôt une phrase
-    wait_s: float = 8.0  # délai sans parole avant d'arrêter d'écouter
+    # Speaking turns
+    silence_ms: int = 900  # silence that ends a sentence
+    wait_s: float = 8.0  # time without speech before listening stops
     max_utterance_s: float = 60.0
-    auto_listen: bool = True  # réécoute après chaque réponse
-    barge_in: bool = True  # couper Claude en parlant par-dessus (annulation d'écho PipeWire)
-    barge_ms: int = 300  # parole franche qu'il faut pour couper Claude
+    auto_listen: bool = True  # listen again after each reply
+    barge_in: bool = True  # cut Claude off by talking over it (PipeWire echo cancellation)
+    barge_ms: int = 300  # clear speech needed to cut Claude off
 
     def system_prompt(self) -> str:
         extra = self.system_prompt_extra.strip()

@@ -1,4 +1,4 @@
-"""Détection de parole en flux, avec le modèle Silero livré par faster-whisper."""
+"""Streaming speech detection, with the Silero model shipped by faster-whisper."""
 
 import os
 
@@ -6,15 +6,15 @@ import numpy as np
 import onnxruntime
 from faster_whisper.utils import get_assets_path
 
-FRAME = 512  # 32 ms à 16 kHz, la taille de fenêtre attendue par Silero
+FRAME = 512  # 32 ms at 16 kHz, the window size Silero expects
 _CONTEXT = 64
 
 
 class StreamingVad:
-    """Probabilité de parole pour chaque trame de 512 échantillons.
+    """Speech probability for each frame of 512 samples.
 
-    faster-whisper n'expose que l'analyse d'un fichier entier ; on garde ici
-    l'état du réseau (h, c) et le contexte d'une trame à la suivante.
+    faster-whisper only exposes analysis of a whole file; here we carry the
+    network state (h, c) and the context from one frame to the next.
     """
 
     def __init__(self):

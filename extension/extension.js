@@ -1,6 +1,6 @@
-// Causette : parler à Claude depuis la barre du haut. Un clic sur le logo
-// ouvre la fenêtre de conversation ; le bouton micro écoute, la réponse de
-// Claude s'affiche et se dit à voix haute.
+// Causette: talk to Claude from the top bar. A click on the icon opens the
+// conversation window; the microphone button listens, and Claude's answer is
+// shown and read out loud.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -11,7 +11,7 @@ import Pango from 'gi://Pango';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 
-import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
@@ -23,15 +23,19 @@ const BANDS = 24;
 const MAX_MESSAGES = 60;
 const STATES = ['loading', 'idle', 'listening', 'transcribing', 'thinking', 'speaking'];
 
-const STATUS = {
-    off: 'Clique sur le micro pour parler',
-    loading: 'Chargement des modèles…',
-    idle: 'Clique sur le micro pour parler',
-    listening: 'Je t’écoute…',
-    transcribing: 'Transcription…',
-    thinking: 'Claude réfléchit…',
-    speaking: 'Claude parle',
-};
+// A function, not a constant: gettext only works once the extension object exists.
+function statusText(state) {
+    const texts = {
+        off: _('Click the microphone to talk'),
+        loading: _('Loading models…'),
+        idle: _('Click the microphone to talk'),
+        listening: _('Listening…'),
+        transcribing: _('Transcribing…'),
+        thinking: _('Claude is thinking…'),
+        speaking: _('Claude is speaking'),
+    };
+    return texts[state] ?? state;
+}
 
 const MIC_ICON = {
     listening: 'media-record-symbolic',
@@ -65,7 +69,7 @@ class CausetteIndicator extends PanelMenu.Button {
         this.menu.connect('open-state-changed', (_menu, open) => {
             if (!open)
                 return;
-            // Premier affichage : on charge les modèles pendant qu'on lit.
+            // First opening: load the models while the user reads.
             if (!this._daemon.running)
                 this._daemon.start();
             this._scrollToEnd();
@@ -90,7 +94,7 @@ class CausetteIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(item);
         this.menu.box.add_style_class_name('causette-menu');
 
-        // En-tête : icône, nom, état, nouvelle conversation, préférences.
+        // Header: icon, name, state, new conversation, preferences.
         const header = new St.BoxLayout({style_class: 'causette-header'});
         header.add_child(new St.Icon({gicon: this._gicon('causette-symbolic.svg'), icon_size: 20}));
         const titles = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
@@ -101,7 +105,7 @@ class CausetteIndicator extends PanelMenu.Button {
         const reset = new St.Button({
             style_class: 'causette-header-button',
             child: new St.Icon({icon_name: 'edit-clear-all-symbolic', icon_size: 16}),
-            accessible_name: 'Nouvelle conversation',
+            accessible_name: _('New conversation'),
             y_align: Clutter.ActorAlign.CENTER,
         });
         reset.connect('clicked', () => this._daemon.send({cmd: 'reset'}));
@@ -109,7 +113,7 @@ class CausetteIndicator extends PanelMenu.Button {
         const prefs = new St.Button({
             style_class: 'causette-header-button',
             child: new St.Icon({icon_name: 'emblem-system-symbolic', icon_size: 16}),
-            accessible_name: 'Préférences',
+            accessible_name: _('Preferences'),
             y_align: Clutter.ActorAlign.CENTER,
         });
         prefs.connect('clicked', () => {
@@ -119,14 +123,14 @@ class CausetteIndicator extends PanelMenu.Button {
         header.add_child(prefs);
         box.add_child(header);
 
-        // La conversation.
+        // The conversation.
         this._messages = new St.BoxLayout({
             orientation: Clutter.Orientation.VERTICAL,
             style_class: 'causette-messages',
             x_expand: true,
         });
         this._placeholder = new St.Label({
-            text: 'Pose ta question à voix haute ou écris-la en bas.',
+            text: _('Ask your question out loud or type it below.'),
             style_class: 'causette-placeholder',
         });
         this._messages.add_child(this._placeholder);
@@ -138,7 +142,7 @@ class CausetteIndicator extends PanelMenu.Button {
         });
         box.add_child(this._scroll);
 
-        // Ce que la transcription entend en ce moment.
+        // What the transcription hears right now.
         this._partial = new St.Label({style_class: 'causette-partial', visible: false});
         this._wrap(this._partial);
         box.add_child(this._partial);
@@ -152,14 +156,14 @@ class CausetteIndicator extends PanelMenu.Button {
             child: this._micIcon,
             x_align: Clutter.ActorAlign.CENTER,
             can_focus: true,
-            accessible_name: 'Parler',
+            accessible_name: _('Talk'),
         });
         this._mic.connect('clicked', () => this.toggle());
         box.add_child(this._mic);
 
         this._entry = new St.Entry({
             style_class: 'causette-entry',
-            hint_text: 'Écrire à Claude…',
+            hint_text: _('Write to Claude…'),
             can_focus: true,
             x_expand: true,
         });
@@ -174,7 +178,7 @@ class CausetteIndicator extends PanelMenu.Button {
     }
 
     _wrap(label) {
-        // St coupe les libellés par « … » sauf si on le lui interdit.
+        // St ellipsizes labels unless told not to.
         label.clutter_text.set({
             line_wrap: true,
             line_wrap_mode: Pango.WrapMode.WORD_CHAR,
@@ -183,7 +187,7 @@ class CausetteIndicator extends PanelMenu.Button {
         return label;
     }
 
-    // Événements du démon
+    // Daemon events
 
     _onEvent(event) {
         switch (event.ev) {
@@ -221,7 +225,7 @@ class CausetteIndicator extends PanelMenu.Button {
             this._messages.destroy_all_children();
             this._placeholder = null;
             this._assistantLabel = null;
-            this._addMessage('info', 'Nouvelle conversation.');
+            this._addMessage('info', _('New conversation.'));
             break;
         case 'error':
             this._addMessage('error', event.message);
@@ -240,10 +244,10 @@ class CausetteIndicator extends PanelMenu.Button {
             this._placeholder.destroy();
             this._placeholder = null;
         }
-        // Une réponse interrompue reste telle quelle.
+        // An interrupted answer stays as it is.
         if (kind === 'user' && this._assistantLabel) {
             if (this._assistantLabel.text === '…')
-                this._assistantLabel.text = '(interrompu)';
+                this._assistantLabel.text = _('(interrupted)');
             this._assistantLabel = null;
         }
         const label = this._wrap(new St.Label({
@@ -277,7 +281,7 @@ class CausetteIndicator extends PanelMenu.Button {
 
     _setState(state) {
         this._state = state;
-        this._status.text = STATUS[state] ?? state;
+        this._status.text = statusText(state);
         for (const s of STATES) {
             this._icon.remove_style_class_name(`causette-${s}`);
             this._mic.remove_style_class_name(`causette-${s}`);
@@ -285,10 +289,10 @@ class CausetteIndicator extends PanelMenu.Button {
         this._icon.add_style_class_name(`causette-${state}`);
         this._mic.add_style_class_name(`causette-${state}`);
         this._micIcon.icon_name = MIC_ICON[state] ?? 'audio-input-microphone-symbolic';
-        this._mic.accessible_name = state === 'listening' ? 'Finir la phrase'
-            : MIC_ICON[state] ? 'Interrompre' : 'Parler';
+        this._mic.accessible_name = state === 'listening' ? _('Finish the sentence')
+            : MIC_ICON[state] ? _('Interrupt') : _('Talk');
 
-        // L'icône du panneau respire pendant que Claude réfléchit.
+        // The panel icon pulses while Causette loads, transcribes or waits for Claude.
         this._icon.remove_all_transitions();
         this._icon.opacity = 255;
         if (state === 'transcribing' || state === 'thinking' || state === 'loading') {
@@ -304,7 +308,7 @@ class CausetteIndicator extends PanelMenu.Button {
             this._spectrum.clear();
     }
 
-    /** Comme le bouton micro : écoute, ou coupe ce qui est en cours. */
+    /** Same as the microphone button: listen, or stop what is going on. */
     toggle() {
         this._daemon.send({cmd: 'toggle'});
     }
@@ -334,7 +338,7 @@ export default class CausetteExtension extends Extension {
     }
 
     _grabShortcut() {
-        // Mutter relit la clé quand les préférences la changent.
+        // Mutter rebinds the shortcut by itself when the preferences change the key.
         Main.wm.addKeybinding('toggle-shortcut', this.getSettings(),
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW | Shell.ActionMode.POPUP,
@@ -345,7 +349,7 @@ export default class CausetteExtension extends Extension {
         Main.wm.removeKeybinding('toggle-shortcut');
     }
 
-    /** Le dossier backend/ du dépôt : l'extension y est liée par un lien symbolique. */
+    /** The repository's backend/ folder: the extension is a symlink into the repository. */
     get backendDir() {
         let dir = this.path;
         try {

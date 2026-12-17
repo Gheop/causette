@@ -1,13 +1,13 @@
-"""Annulation d'écho : un PipeWire enfant qui charge libpipewire-module-echo-cancel.
+"""Echo cancellation: a child PipeWire that loads libpipewire-module-echo-cancel.
 
-Il crée une sortie « causette-aec-sink », où Piper joue, et une entrée
-« causette-aec-source », le micro débarrassé de cette voix. C'est ce qui
-permet de garder le micro ouvert pendant que Claude parle sans qu'il se
-coupe lui-même.
+It creates an output "causette-aec-sink", where Piper plays, and an input
+"causette-aec-source", the microphone stripped of that voice. This is what
+keeps the microphone open while Claude speaks without Claude cutting itself
+off.
 
-Le module garde le micro physique actif tant qu'il tourne, même sans
-personne pour l'écouter : GNOME allumerait son indicateur de micro. On ne le
-lance donc que pendant une conversation, et il démarre en ~15 ms.
+The module keeps the physical microphone active as long as it runs, even with
+nobody listening to it: GNOME would light its microphone indicator. So it only
+runs during a conversation, and it starts in ~15 ms.
 """
 
 import logging
@@ -24,9 +24,9 @@ log = logging.getLogger(__name__)
 SOURCE = "causette-aec-source"
 SINK = "causette-aec-sink"
 
-# WebRTC traite des blocs de 10 ms (480 échantillons à 48 kHz). Avec le quantum par défaut de
-# PipeWire, arrondi à une puissance de 2 (512, 1024), la voix envoyée à la sortie perd un bloc
-# toutes les 150 ms environ et grésille. Forcer 480 le temps de la conversation supprime ces trous.
+# WebRTC processes 10 ms blocks (480 samples at 48 kHz). With PipeWire's default quantum,
+# rounded to a power of 2 (512, 1024), the voice sent to the output drops a block about
+# every 150 ms and crackles. Forcing 480 for the conversation removes these gaps.
 _CONF = """\
 context.properties = {{ log.level = 0 }}
 context.spa-libs = {{
@@ -44,8 +44,8 @@ context.modules = [
         audio.channels = 1
         audio.position = [ MONO ]
         capture.props  = {{ node.name = "causette-aec-capture" node.force-quantum = 480{mic} }}
-        source.props   = {{ node.name = "{source}" node.force-quantum = 480 node.description = "Causette, micro sans écho" }}
-        sink.props     = {{ node.name = "{sink}" node.force-quantum = 480 node.description = "Causette, voix de Claude" }}
+        source.props   = {{ node.name = "{source}" node.force-quantum = 480 node.description = "Causette, echo-free microphone" }}
+        sink.props     = {{ node.name = "{sink}" node.force-quantum = 480 node.description = "Causette, Claude's voice" }}
         playback.props = {{ node.name = "causette-aec-playback" node.force-quantum = 480{speaker} }}
       }}
     }}
@@ -69,8 +69,8 @@ class EchoCancel:
     def __init__(self, cfg):
         self.cfg = cfg
         self.proc: subprocess.Popen | None = None
-        self.failed = False  # un échec vaut pour toute la vie du démon
-        self._far_since: float | None = None  # premier son de Claude depuis le démarrage
+        self.failed = False  # one failure holds for the daemon's whole life
+        self._far_since: float | None = None  # Claude's first sound since start
         self._saturations = 0
         self._lock = threading.Lock()
 
@@ -79,7 +79,7 @@ class EchoCancel:
         return self.proc is not None and self.proc.poll() is None
 
     def start(self) -> bool:
-        """Lance l'annulation d'écho si besoin ; False si elle est indisponible."""
+        """Start echo cancellation if needed; False if it is unavailable."""
         with self._lock:
             if self.running:
                 return True
@@ -88,7 +88,7 @@ class EchoCancel:
             self._far_since = None
             binary = shutil.which("pipewire")
             if not binary:
-                log.warning("pipewire introuvable : pas de coupure à la voix")
+                log.warning("pipewire not found: no barge-in")
                 self.failed = True
                 return False
             conf = STATE_DIR / "aec.conf"
@@ -99,17 +99,17 @@ class EchoCancel:
                 self.proc = procs.spawn([binary, "-c", str(conf)], stdout=subprocess.DEVNULL,
                                         stderr=subprocess.DEVNULL)
             except OSError as err:
-                log.warning("annulation d'écho impossible : %s", err)
+                log.warning("echo cancellation failed: %s", err)
                 self.failed = True
                 return False
             while time.monotonic() - t0 < 2.0:
                 if self.proc.poll() is not None:
                     break
                 if _source_exists():
-                    log.info("annulation d'écho prête en %.0f ms", (time.monotonic() - t0) * 1000)
+                    log.info("echo cancellation ready in %.0f ms", (time.monotonic() - t0) * 1000)
                     return True
                 time.sleep(0.02)
-            log.warning("l'annulation d'écho ne démarre pas (code %s) : pas de coupure à la voix",
+            log.warning("echo cancellation does not start (code %s): no barge-in",
                         self.proc.poll())
             procs.stop(self.proc, timeout=0.3)
             self.proc = None
@@ -121,16 +121,16 @@ class EchoCancel:
             self._far_since = time.monotonic()
 
     def settled(self, warmup: float) -> bool:
-        """Vrai quand l'annulation a entendu Claude assez longtemps pour se caler.
-        Avant que Claude parle, il n'y a pas d'écho à craindre."""
+        """True once the cancellation has heard Claude long enough to settle.
+        Before Claude speaks, there is no echo to fear."""
         since = self._far_since
         return since is None or time.monotonic() - since >= warmup
 
     def saturated(self) -> bool:
-        """Sortie bloquée à plein volume : on arrête, pour relancer une fois.
-        Renvoie False quand on y renonce pour la vie du démon."""
+        """Output stuck at full volume: stop, to restart once.
+        Returns False when giving up for the daemon's whole life."""
         self._saturations += 1
-        log.warning("sortie de l'annulation d'écho saturée (%d fois)", self._saturations)
+        log.warning("echo cancellation output saturated (%d times)", self._saturations)
         if self._saturations >= 2:
             self.failed = True
         self.stop()
@@ -141,4 +141,4 @@ class EchoCancel:
             proc, self.proc = self.proc, None
         if proc is not None:
             procs.stop(proc, timeout=0.5)
-            log.info("annulation d'écho arrêtée")
+            log.info("echo cancellation stopped")

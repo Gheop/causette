@@ -1,8 +1,9 @@
 {
   "uuid": "causette@gheop.github",
   "name": "Causette",
-  "description": "Parler à Claude à voix haute depuis la barre du haut : micro, spectre, transcription en direct et réponse lue à voix haute.",
+  "description": "Talk to Claude out loud from the top bar: microphone, spectrum, live transcription and answers read out loud. Interrupt Claude by talking over the answer.",
   "shell-version": ["51"],
   "version-name": "0.1.0",
-  "settings-schema": "org.gnome.shell.extensions.causette"
+  "settings-schema": "org.gnome.shell.extensions.causette",
+  "gettext-domain": "causette"
 }

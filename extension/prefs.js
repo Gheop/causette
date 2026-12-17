@@ -1,15 +1,15 @@
-// Préférences de Causette : le raccourci clavier du micro.
+// Causette preferences: the keyboard shortcut of the microphone button.
 
 import Adw from 'gi://Adw';
 import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 
-import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {ExtensionPreferences, gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 const KEY = 'toggle-shortcut';
 const SCHEMA = 'org.gnome.shell.extensions.causette';
 
-/** Sans modificateur, seules les touches F et les touches spéciales (média, Copilot…) passent. */
+/** Without a modifier, only F keys and special keys (media, Copilot…) are accepted. */
 function allowedAlone(keyval) {
     return (keyval >= Gdk.KEY_F1 && keyval <= Gdk.KEY_F35) || keyval >= 0x10080000;
 }
@@ -19,11 +19,11 @@ export default class CausettePreferences extends ExtensionPreferences {
         const settings = this.getSettings(SCHEMA);
 
         const row = new Adw.ActionRow({
-            title: 'Raccourci du micro',
-            subtitle: 'Comme le bouton micro : écoute, envoie la phrase ou coupe Claude',
+            title: _('Microphone shortcut'),
+            subtitle: _('Same as the microphone button: listen, send the sentence or interrupt Claude'),
             activatable: true,
         });
-        const label = new Gtk.ShortcutLabel({disabled_text: 'Aucun', valign: Gtk.Align.CENTER});
+        const label = new Gtk.ShortcutLabel({disabled_text: _('None'), valign: Gtk.Align.CENTER});
         row.add_suffix(label);
         const sync = () => {
             label.accelerator = settings.get_strv(KEY)[0] ?? '';
@@ -34,14 +34,14 @@ export default class CausettePreferences extends ExtensionPreferences {
 
         const reset = new Gtk.Button({
             icon_name: 'edit-undo-symbolic',
-            tooltip_text: 'Revenir à la touche Copilot',
+            tooltip_text: _('Back to the Copilot key'),
             valign: Gtk.Align.CENTER,
             css_classes: ['flat'],
         });
         reset.connect('clicked', () => settings.reset(KEY));
         row.add_suffix(reset);
 
-        const group = new Adw.PreferencesGroup({title: 'Clavier'});
+        const group = new Adw.PreferencesGroup({title: _('Keyboard')});
         group.add(row);
         const page = new Adw.PreferencesPage();
         page.add(group);
@@ -50,10 +50,10 @@ export default class CausettePreferences extends ExtensionPreferences {
 
     _capture(window, settings) {
         const dialog = new Adw.AlertDialog({
-            heading: 'Nouveau raccourci',
-            body: 'Appuie sur la combinaison voulue.\nÉchap annule, Retour arrière retire le raccourci.',
+            heading: _('New shortcut'),
+            body: _('Press the keys you want.\nEscape cancels, Backspace removes the shortcut.'),
         });
-        dialog.add_response('cancel', 'Annuler');
+        dialog.add_response('cancel', _('Cancel'));
 
         const keys = new Gtk.EventControllerKey({propagation_phase: Gtk.PropagationPhase.CAPTURE});
         keys.connect('key-pressed', (controller, keyval, keycode, state) => {
@@ -67,12 +67,12 @@ export default class CausettePreferences extends ExtensionPreferences {
                 dialog.close();
                 return true;
             }
-            // Le symbole dépend des modificateurs : Maj+Copilot donne XF86Assistant, alors que
-            // Mutter attend celui de la touche seule (F23) accompagné de <Shift>.
+            // The keysym depends on the modifiers: Shift+Copilot gives XF86Assistant, while
+            // Mutter expects the keysym of the key alone (F23) along with <Shift>.
             const [ok, base] = controller.get_widget().get_display()
                 .translate_key(keycode, 0, controller.get_group());
             const key = ok && base ? base : keyval;
-            // accelerator_valid refuse les modificateurs seuls : on attend la touche suivante.
+            // accelerator_valid rejects lone modifiers: wait for the next key.
             if (!Gtk.accelerator_valid(key, mods) || (!mods && !allowedAlone(key)))
                 return true;
             settings.set_strv(KEY, [Gtk.accelerator_name(key, mods)]);
@@ -81,7 +81,7 @@ export default class CausettePreferences extends ExtensionPreferences {
         });
         dialog.add_controller(keys);
 
-        // Sinon GNOME garde pour lui les raccourcis déjà pris, dont celui de Causette.
+        // Otherwise GNOME keeps the shortcuts already in use for itself, Causette's included.
         const surface = window.get_surface();
         surface?.inhibit_system_shortcuts(null);
         dialog.connect('closed', () => surface?.restore_system_shortcuts());

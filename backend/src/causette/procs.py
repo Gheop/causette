@@ -1,4 +1,4 @@
-"""Processus enfants (parec, pacat, claude) qui meurent avec le démon."""
+"""Child processes (parec, pacat, claude) that die with the daemon."""
 
 import ctypes
 import fcntl
@@ -14,15 +14,15 @@ _libc = ctypes.CDLL(None, use_errno=True)
 
 
 def _die_with_parent() -> None:
-    # Si gnome-shell tue le démon sans lui laisser le temps de nettoyer,
-    # le noyau envoie SIGTERM aux enfants au lieu de les laisser orphelins.
+    # If gnome-shell kills the daemon without giving it time to clean up,
+    # the kernel sends SIGTERM to the children instead of leaving them orphaned.
     _libc.prctl(_PR_SET_PDEATHSIG, signal.SIGTERM)
 
 
-# PR_SET_PDEATHSIG suit le *thread* qui a lancé l'enfant, pas le processus :
-# un enfant lancé depuis un thread de courte durée serait tué à la fin de ce
-# thread. Tous les lancements passent donc par ce thread, qui vit autant que
-# le démon.
+# PR_SET_PDEATHSIG follows the *thread* that started the child, not the process:
+# a child started from a short-lived thread would be killed when that thread
+# ends. So every spawn goes through this thread, which lives as long as the
+# daemon.
 _requests: queue.Queue = queue.Queue()
 
 
@@ -31,7 +31,7 @@ def _spawner() -> None:
         args, kwargs, box, done = _requests.get()
         try:
             box.append(subprocess.Popen(args, preexec_fn=_die_with_parent, **kwargs))
-        except Exception as err:  # renvoyé à l'appelant
+        except Exception as err:  # passed back to the caller
             box.append(err)
         done.set()
 
@@ -50,7 +50,7 @@ def spawn(args: list[str], **kwargs) -> subprocess.Popen:
 
 
 def shrink_pipe(stream, size: int = 4096) -> None:
-    """Réduit le tampon d'un tube pour que l'écriture suive la lecture du son."""
+    """Shrink a pipe's buffer so that writing keeps pace with audio playback."""
     try:
         fcntl.fcntl(stream.fileno(), _F_SETPIPE_SZ, size)
     except OSError:
@@ -67,8 +67,8 @@ def stop(proc: subprocess.Popen | None, timeout: float = 1.0) -> None:
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
-    # Fermer le tube nous-mêmes : laissé au ramasse-miettes, son vidage vers un
-    # processus mort lève un BrokenPipeError dans un thread quelconque.
+    # Close the pipe ourselves: left to the garbage collector, its flush to a
+    # dead process raises a BrokenPipeError in some random thread.
     for stream in (proc.stdin, proc.stdout):
         if stream is not None:
             try:
@@ -78,7 +78,7 @@ def stop(proc: subprocess.Popen | None, timeout: float = 1.0) -> None:
 
 
 def clean_env() -> dict[str, str]:
-    """Environnement sans les variables d'une session Claude Code parente."""
+    """Environment without the variables of a parent Claude Code session."""
     env = dict(os.environ)
     for key in list(env):
         if key.startswith("CLAUDE_CODE_") or key in ("CLAUDECODE", "CLAUDE_PID", "AI_AGENT"):

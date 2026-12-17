@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<schemalist>
+<schemalist gettext-domain="causette">
   <schema id="org.gnome.shell.extensions.causette" path="/org/gnome/shell/extensions/causette/">
     <key name="toggle-shortcut" type="as">
-      <!-- Touche Copilot : le clavier envoie Super+Maj+F23. -->
+      <!-- Copilot key: the keyboard sends Super+Shift+F23. -->
       <default><![CDATA[['<Shift><Super>F23']]]></default>
-      <summary>Raccourci du micro</summary>
-      <description>Fait comme le bouton micro : écoute, envoie la phrase ou coupe Claude. Liste vide : pas de raccourci.</description>
+      <summary>Microphone shortcut</summary>
+      <description>Same as the microphone button: listen, send the sentence or interrupt Claude. An empty list means no shortcut.</description>
     </key>
   </schema>
 </schemalist>

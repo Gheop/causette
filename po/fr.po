@@ -1,0 +1,179 @@
+# French translation of Causette.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Causette\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-17 10:11+0100\n"
+"PO-Revision-Date: 2026-12-17 10:11+0100\n"
+"Last-Translator: \n"
+"Language-Team: none\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+#: extension/daemon.js:34
+#, javascript-format
+msgid "Daemon not found: %s (%s)"
+msgstr "Démon introuvable : %s (%s)"
+
+#: extension/daemon.js:53
+#, javascript-format
+msgid "exit code %d"
+msgstr "code %d"
+
+#: extension/daemon.js:53
+msgid "killed"
+msgstr "tué"
+
+#: extension/daemon.js:54
+#, javascript-format
+msgid "The daemon stopped (%s), see ~/.local/state/causette/daemon.log"
+msgstr "Le démon s'est arrêté (%s), voir ~/.local/state/causette/daemon.log"
+
+#: extension/extension.js:29 extension/extension.js:31
+msgid "Click the microphone to talk"
+msgstr "Clique sur le micro pour parler"
+
+#: extension/extension.js:30
+msgid "Loading models…"
+msgstr "Chargement des modèles…"
+
+#: extension/extension.js:32
+msgid "Listening…"
+msgstr "Je t’écoute…"
+
+#: extension/extension.js:33
+msgid "Transcribing…"
+msgstr "Transcription…"
+
+#: extension/extension.js:34
+msgid "Claude is thinking…"
+msgstr "Claude réfléchit…"
+
+#: extension/extension.js:35
+msgid "Claude is speaking"
+msgstr "Claude parle"
+
+#: extension/extension.js:108
+msgid "New conversation"
+msgstr "Nouvelle conversation"
+
+#: extension/extension.js:116
+msgid "Preferences"
+msgstr "Préférences"
+
+#: extension/extension.js:133
+msgid "Ask your question out loud or type it below."
+msgstr "Pose ta question à voix haute ou écris-la en bas."
+
+#: extension/extension.js:159 extension/extension.js:293
+msgid "Talk"
+msgstr "Parler"
+
+#: extension/extension.js:166
+msgid "Write to Claude…"
+msgstr "Écrire à Claude…"
+
+#: extension/extension.js:228
+msgid "New conversation."
+msgstr "Nouvelle conversation."
+
+#: extension/extension.js:250
+msgid "(interrupted)"
+msgstr "(interrompu)"
+
+#: extension/extension.js:292
+msgid "Finish the sentence"
+msgstr "Finir la phrase"
+
+#: extension/extension.js:293
+msgid "Interrupt"
+msgstr "Interrompre"
+
+#: extension/prefs.js:22
+#: extension/schemas/org.gnome.shell.extensions.causette.gschema.xml:7
+msgid "Microphone shortcut"
+msgstr "Raccourci du micro"
+
+#: extension/prefs.js:23
+msgid ""
+"Same as the microphone button: listen, send the sentence or interrupt Claude"
+msgstr "Comme le bouton micro : écoute, envoie la phrase ou coupe Claude"
+
+#: extension/prefs.js:26
+msgid "None"
+msgstr "Aucun"
+
+#: extension/prefs.js:37
+msgid "Back to the Copilot key"
+msgstr "Revenir à la touche Copilot"
+
+#: extension/prefs.js:44
+msgid "Keyboard"
+msgstr "Clavier"
+
+#: extension/prefs.js:53
+msgid "New shortcut"
+msgstr "Nouveau raccourci"
+
+#: extension/prefs.js:54
+msgid ""
+"Press the keys you want.\n"
+"Escape cancels, Backspace removes the shortcut."
+msgstr ""
+"Appuie sur la combinaison voulue.\n"
+"Échap annule, Retour arrière retire le raccourci."
+
+#: extension/prefs.js:56
+msgid "Cancel"
+msgstr "Annuler"
+
+#: backend/src/causette/claude.py:29
+msgid "claude CLI not found: set claude_bin in ~/.config/causette/config.toml"
+msgstr "CLI claude introuvable : renseigner claude_bin dans ~/.config/causette/config.toml"
+
+#: backend/src/causette/claude.py:131
+msgid "Claude error"
+msgstr "Erreur de Claude"
+
+#: backend/src/causette/claude.py:145
+#, python-brace-format
+msgid "Claude stopped (code {code}), see ~/.local/state/causette/claude.log"
+msgstr "Claude s'est arrêté (code {code}), voir ~/.local/state/causette/claude.log"
+
+#: backend/src/causette/daemon.py:118
+#, python-brace-format
+msgid "Loading failed: {err}"
+msgstr "Chargement impossible : {err}"
+
+#: backend/src/causette/daemon.py:129
+#, python-brace-format
+msgid "Transcription unavailable: {err}"
+msgstr "Transcription indisponible : {err}"
+
+#: backend/src/causette/daemon.py:217
+msgid "Transcription is not ready."
+msgstr "La transcription n'est pas prête."
+
+#: backend/src/causette/daemon.py:241
+#, python-brace-format
+msgid "Microphone unavailable: {err}"
+msgstr "Micro inaccessible : {err}"
+
+#: backend/src/causette/daemon.py:266
+msgid "The microphone stopped."
+msgstr "Le micro s'est arrêté."
+
+#: backend/src/causette/stt.py:72
+#, python-brace-format
+msgid "{file} not found (run install.sh)"
+msgstr "{file} introuvable (lancer install.sh)"
+
+#: extension/schemas/org.gnome.shell.extensions.causette.gschema.xml:8
+msgid ""
+"Same as the microphone button: listen, send the sentence or interrupt "
+"Claude. An empty list means no shortcut."
+msgstr "Comme le bouton micro : écoute, envoie la phrase ou coupe Claude. Liste vide : pas de raccourci."

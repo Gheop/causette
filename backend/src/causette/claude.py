@@ -1,8 +1,8 @@
-"""Conversation avec Claude : un seul processus `claude -p` en stream-json, gardé ouvert.
+"""Conversation with Claude: a single `claude -p` process in stream-json, kept open.
 
-Le CLI de Claude Code passe par l'abonnement de l'utilisateur, sans clé API.
-Lancé sans outils, sans réglages ni CLAUDE.md (--setting-sources ""), il sert
-de simple interlocuteur, avec un prompt système écrit pour l'oral.
+The Claude Code CLI goes through the user's subscription, without an API key.
+Started without tools, settings or CLAUDE.md (--setting-sources ""), it acts
+as a plain conversation partner, with a system prompt written for speech.
 """
 
 import json
@@ -16,6 +16,7 @@ from collections import deque
 
 from . import procs
 from .config import STATE_DIR
+from .i18n import _
 
 log = logging.getLogger(__name__)
 
@@ -25,12 +26,12 @@ def find_claude(configured: str) -> str:
     for path in candidates:
         if path and os.access(path, os.X_OK):
             return path
-    raise FileNotFoundError("CLI claude introuvable : renseigner claude_bin dans ~/.config/causette/config.toml")
+    raise FileNotFoundError(_("claude CLI not found: set claude_bin in ~/.config/causette/config.toml"))
 
 
 class ClaudeSession:
-    """on_delta(text) au fil de la réponse, on_done(text) à la fin d'un tour,
-    on_error(message) si un tour échoue ou si le processus meurt."""
+    """on_delta(text) as the reply streams in, on_done(text) at the end of a turn,
+    on_error(message) if a turn fails or the process dies."""
 
     def __init__(self, cfg, on_delta, on_done, on_error):
         self.cfg = cfg
@@ -38,7 +39,7 @@ class ClaudeSession:
         self.on_done = on_done
         self.on_error = on_error
         self.proc: subprocess.Popen | None = None
-        self._turns: deque = deque()  # tours envoyés, le plus ancien en tête
+        self._turns: deque = deque()  # turns sent, oldest first
         self._lock = threading.Lock()
 
     def start(self) -> None:
@@ -64,7 +65,7 @@ class ClaudeSession:
             errlog.close()
             self._turns.clear()
             threading.Thread(target=self._read, args=(self.proc,), daemon=True, name="claude").start()
-            log.info("claude lancé (modèle %s, pid %d)", self.cfg.model, self.proc.pid)
+            log.info("claude started (model %s, pid %d)", self.cfg.model, self.proc.pid)
 
     def send(self, text: str) -> None:
         self.start()
@@ -74,7 +75,7 @@ class ClaudeSession:
             self._write({"type": "user", "message": {"role": "user", "content": text}})
 
     def interrupt(self) -> None:
-        """Abandonne les tours en cours : plus rien n'en sera transmis."""
+        """Drop the turns in progress: nothing more from them is passed on."""
         with self._lock:
             if not self._turns:
                 return
@@ -84,7 +85,7 @@ class ClaudeSession:
                          "request": {"subtype": "interrupt"}})
 
     def reset(self) -> None:
-        """Nouvelle conversation : on repart d'un processus neuf."""
+        """New conversation: start over with a fresh process."""
         self.close()
         self.start()
 
@@ -104,7 +105,7 @@ class ClaudeSession:
             self.proc.stdin.write(json.dumps(message, ensure_ascii=False) + "\n")
             self.proc.stdin.flush()
         except (OSError, AttributeError, ValueError) as err:
-            log.error("écriture vers claude impossible : %s", err)
+            log.error("cannot write to claude: %s", err)
 
     def _read(self, proc: subprocess.Popen) -> None:
         for line in proc.stdout:
@@ -127,10 +128,10 @@ class ClaudeSession:
                 if turn is None or turn["ignored"]:
                     continue
                 if event.get("is_error"):
-                    self.on_error(str(event.get("result") or event.get("subtype") or "erreur de Claude"))
+                    self.on_error(str(event.get("result") or event.get("subtype") or _("Claude error")))
                 else:
                     self.on_done(turn["text"])
-        # Fin du flux : le processus est mort (ou close() l'a arrêté).
+        # End of stream: the process died (or close() stopped it).
         code = proc.wait()
         with self._lock:
             current = self.proc is proc
@@ -139,6 +140,6 @@ class ClaudeSession:
                 pending = any(not t["ignored"] for t in self._turns)
                 self._turns.clear()
         if current:
-            log.error("claude s'est arrêté (code %s)", code)
+            log.error("claude stopped (code %s)", code)
             if pending:
-                self.on_error(f"Claude s'est arrêté (code {code}), voir ~/.local/state/causette/claude.log")
+                self.on_error(_("Claude stopped (code {code}), see ~/.local/state/causette/claude.log").format(code=code))

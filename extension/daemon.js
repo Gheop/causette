@@ -1,9 +1,11 @@
-// Le démon Python fait tout le travail lourd (micro, transcription, Claude,
-// voix) hors du processus de gnome-shell. On lui parle en lignes JSON sur
-// stdin/stdout ; il se relance au besoin sans toucher à la session.
+// The Python daemon does all the heavy work (microphone, transcription, Claude,
+// voice) outside the gnome-shell process. We talk to it in JSON lines over
+// stdin/stdout; it can be restarted at any time without touching the session.
 
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 export class DaemonClient {
     constructor(argv, onEvent, onExit) {
@@ -29,7 +31,7 @@ export class DaemonClient {
             proc = Gio.Subprocess.new(this._argv,
                 Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
         } catch (e) {
-            this._onExit(`Démon introuvable : ${this._argv[0]} (${e.message})`);
+            this._onExit(_('Daemon not found: %s (%s)').format(this._argv[0], e.message));
             return false;
         }
         this._proc = proc;
@@ -45,10 +47,11 @@ export class DaemonClient {
                 proc.wait_finish(res);
             } catch {}
             if (this._proc !== proc)
-                return;  // arrêt demandé par stop()
+                return;  // stop() asked for it
             this._forget();
-            const status = proc.get_if_exited() ? `code ${proc.get_exit_status()}` : 'tué';
-            this._onExit(`Le démon s'est arrêté (${status}), voir ~/.local/state/causette/daemon.log`);
+            const status = proc.get_if_exited()
+                ? _('exit code %d').format(proc.get_exit_status()) : _('killed');
+            this._onExit(_('The daemon stopped (%s), see ~/.local/state/causette/daemon.log').format(status));
         });
         return true;
     }
@@ -59,7 +62,7 @@ export class DaemonClient {
         try {
             this._stdin.write_all(this._encoder.encode(`${JSON.stringify(message)}\n`), null);
         } catch (e) {
-            console.warn(`Causette : écriture vers le démon impossible : ${e.message}`);
+            console.warn(`Causette: cannot write to the daemon: ${e.message}`);
         }
     }
 
@@ -72,8 +75,8 @@ export class DaemonClient {
             this._stdin.close(null);
         } catch {}
         this._forget();
-        // Le démon range ses processus (claude, pacat) en moins d'une seconde ;
-        // passé ce délai on le tue, ses enfants suivent (PR_SET_PDEATHSIG).
+        // The daemon cleans up its processes (claude, pacat) in under a second;
+        // after that we kill it, and its children follow (PR_SET_PDEATHSIG).
         this._killTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
             this._killTimer = 0;
             proc.force_exit();
@@ -116,7 +119,7 @@ export class DaemonClient {
             }
         } catch (e) {
             if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                console.warn(`Causette : lecture du démon interrompue : ${e.message}`);
+                console.warn(`Causette: reading from the daemon stopped: ${e.message}`);
         }
     }
 }

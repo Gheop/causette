@@ -1,4 +1,4 @@
-/* Icône du panneau : couleur du thème au repos, orange Claude en activité. */
+/* Panel icon: theme colour when idle, Claude orange when active. */
 .causette-panel-icon.causette-listening,
 .causette-panel-icon.causette-speaking,
 .causette-panel-icon.causette-thinking,
@@ -60,8 +60,8 @@
     padding: 8px 0;
 }
 
-/* Pas de max-width : St calcule alors la hauteur d'un texte replié pour une
-   autre largeur que celle reçue, et coupe les dernières lignes. */
+/* No max-width: with one, St computes the height of wrapped text for another
+   width than the one it gets, and cuts off the last lines. */
 .causette-msg {
     padding: 6px 10px;
     border-radius: 12px;

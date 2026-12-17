@@ -1,4 +1,4 @@
-"""Barres du spectre : énergie par bande de fréquence, de 0 à 1."""
+"""Spectrum bars: energy per frequency band, from 0 to 1."""
 
 import numpy as np
 
@@ -22,13 +22,13 @@ class Spectrum:
             a = int(np.searchsorted(freqs, lo))
             b = max(int(np.searchsorted(freqs, hi)), a + 1)
             self.slices.append((a, b))
-        # La voix perd de l'énergie dans les aigus : sans ce relèvement de
-        # 4 dB par octave, les barres de droite ne bougeraient presque pas.
+        # The voice loses energy in the treble: without this 4 dB per octave
+        # boost, the bars on the right would barely move.
         centers = np.sqrt(edges[:-1] * edges[1:])
         self.tilt = 4.0 * np.log2(centers / fmin)
-        # Gain automatique : la barre pleine suit le pic récent, pour que le
-        # micro le plus discret comme la voix de synthèse remplissent le cadre.
-        # Le plancher empêche le bruit de fond de monter au plafond.
+        # Automatic gain: a full bar tracks the recent peak, so that the quietest
+        # microphone and the synthetic voice both fill the frame.
+        # The floor keeps background noise from rising to the ceiling.
         self.peak_db = self.MIN_PEAK_DB
 
     def push(self, samples: np.ndarray) -> None:
@@ -45,7 +45,7 @@ class Spectrum:
         db = 20 * np.log10(energy + 1e-9) + self.tilt
         self.peak_db = max(float(db.max()), self.peak_db - 0.08, self.MIN_PEAK_DB)
         level = np.clip((db - (self.peak_db - self.RANGE_DB)) / self.RANGE_DB, 0.0, 1.0) ** 1.6
-        # Montée immédiate, descente amortie : les barres ne clignotent pas.
+        # Instant rise, damped fall: the bars do not flicker.
         self.smooth = np.maximum(level, self.smooth * 0.72)
         return [round(float(x), 2) for x in self.smooth]
 

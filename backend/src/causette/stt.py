@@ -1,9 +1,10 @@
-"""Transcription : Cohere Transcribe 2 Nano (CrispASR), ou Vosk en secours.
+"""Transcription: Cohere Transcribe 2 Nano (CrispASR), or Vosk as a fallback.
 
-Cohere transcrit 3 à 5 s de parole en 0,2 s sur le CPU d'un portable, ponctué
-et plus juste que Whisper small : assez vite pour retranscrire toute la phrase
-en cours plusieurs fois par seconde et l'afficher en direct. Vosk, en flux,
-reste là si le modèle Cohere manque ou ne se charge pas.
+Cohere transcribes 3 to 5 s of speech in 0.2 s on a laptop CPU, punctuated
+and more accurate than Whisper small: fast enough to re-transcribe the whole
+sentence in progress several times per second and show it live. Vosk, in
+streaming mode, stays as a fallback if the Cohere model is missing or fails
+to load.
 """
 
 import json
@@ -15,20 +16,21 @@ import threading
 import numpy as np
 
 from .config import DATA_DIR
+from .i18n import _
 
 log = logging.getLogger(__name__)
 
 COHERE_FILE = "cohere-transcribe-2-nano-q8_0.gguf"
 _PARTIAL_EVERY_S = 0.4
-# Sur moins de 0,8 s, Cohere invente volontiers un mot (« Oui. », « Cool. »).
+# On less than 0.8 s, Cohere tends to make up a word ("Oui.", "Cool.").
 _FIRST_PARTIAL_S = 0.8
-_PREROLL_FRAMES = 16  # 0,5 s gardée avant le début détecté de la parole
+_PREROLL_FRAMES = 16  # 0.5 s kept before the detected start of speech
 _WORDS = re.compile(r"\w")
 
 
 def find_cohere_model(configured: str) -> str | None:
     candidates = [configured, str(DATA_DIR / "models" / COHERE_FILE),
-                  # Le même fichier que télécharge l'app Minutes : inutile de le doubler.
+                  # The same file the Minutes app downloads: no need to duplicate it.
                   os.path.expanduser(f"~/.local/share/minutes/models/{COHERE_FILE}")]
     for path in candidates:
         if path and os.path.isfile(path):
@@ -42,7 +44,7 @@ class Stt:
         self.engine = cfg.stt_engine
         self.cohere = None
         self.vosk = None
-        self.cohere_lock = threading.Lock()  # une session CrispASR ne sert qu'un appel à la fois
+        self.cohere_lock = threading.Lock()  # a CrispASR session serves one call at a time
         self.live_ready = threading.Event()
 
     def load(self) -> None:
@@ -51,14 +53,14 @@ class Stt:
                 try:
                     self._load_cohere()
                 except Exception as err:
-                    log.error("Cohere indisponible (%s), repli sur Vosk", err)
+                    log.error("Cohere unavailable (%s), falling back to Vosk", err)
                     self.engine = "vosk"
             if self.engine == "vosk":
                 from vosk import Model, SetLogLevel
 
                 SetLogLevel(-1)
                 self.vosk = Model(self.cfg.vosk_model)
-                log.info("Vosk chargé : %s", self.cfg.vosk_model)
+                log.info("Vosk loaded: %s", self.cfg.vosk_model)
         finally:
             self.live_ready.set()
 
@@ -67,11 +69,11 @@ class Stt:
 
         path = find_cohere_model(self.cfg.cohere_model)
         if path is None:
-            raise FileNotFoundError(f"{COHERE_FILE} introuvable (lancer install.sh)")
+            raise FileNotFoundError(_("{file} not found (run install.sh)").format(file=COHERE_FILE))
         self.cohere = Session(path, n_threads=self.cfg.stt_threads, use_gpu=False)
-        # Le premier appel prépare les tampons : autant le payer maintenant.
+        # The first call sets up the buffers: might as well pay for it now.
         self.cohere.transcribe(np.zeros(16000, np.float32), language=self.cfg.language)
-        log.info("Cohere chargé : %s", path)
+        log.info("Cohere loaded: %s", path)
 
     @property
     def ready(self) -> bool:
@@ -88,14 +90,14 @@ class Stt:
         return " ".join(s.text.strip() for s in segments).strip()
 
     def final(self, audio: np.ndarray, live_text: str) -> str:
-        """Texte définitif d'une phrase. audio : float32 mono 16 kHz."""
+        """Final text of a sentence. audio: float32 mono 16 kHz."""
         text = self.transcribe(audio) if self.cohere is not None else _sentence(live_text)
-        # Rien qu'une ponctuation : un bruit que la détection de parole a laissé passer.
+        # Only punctuation: a noise that speech detection let through.
         return text if _WORDS.search(text) else ""
 
 
 class CohereLive:
-    """Retranscrit toute la phrase en cours toutes les 0,4 s, dans un fil à part."""
+    """Re-transcribe the whole sentence in progress every 0.4 s, in a separate thread."""
 
     def __init__(self, stt: Stt):
         self.stt = stt
@@ -131,13 +133,13 @@ class CohereLive:
                     self.text = text
                     self._changed = True
         except Exception:
-            log.exception("transcription partielle")
+            log.exception("partial transcription")
         finally:
             self._busy = False
 
 
 class VoskLive:
-    """Texte provisoire de Vosk, mis à jour à chaque trame."""
+    """Vosk's provisional text, updated on every frame."""
 
     def __init__(self, model):
         from vosk import KaldiRecognizer

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installe Causette pour l'utilisateur courant : environnement Python du démon,
-# voix Piper et modèles de transcription, puis lien de l'extension dans GNOME Shell.
-# Relançable sans risque : ce qui est déjà là n'est pas retéléchargé.
+# Installs Causette for the current user: the daemon's Python environment, the
+# Piper voice and the transcription models, then links the extension into GNOME Shell.
+# Safe to run again: what is already there is not downloaded twice.
 set -euo pipefail
 
 repo=$(cd "$(dirname "$0")" && pwd)
@@ -11,20 +11,21 @@ voice=fr_FR-siwis-medium
 vosk=vosk-model-small-fr-0.22
 
 need() {
-    command -v "$1" >/dev/null || { echo "Il manque $1 : $2" >&2; exit 1; }
+    command -v "$1" >/dev/null || { echo "Missing $1: $2" >&2; exit 1; }
 }
 need uv "https://docs.astral.sh/uv/"
-need parec "paquet pulseaudio-utils (ou pipewire-pulseaudio)"
-need pacat "paquet pulseaudio-utils (ou pipewire-pulseaudio)"
-need curl "paquet curl"
-need unzip "paquet unzip"
-need glib-compile-schemas "paquet glib2"
+need parec "package pulseaudio-utils (or pipewire-pulseaudio)"
+need pacat "package pulseaudio-utils (or pipewire-pulseaudio)"
+need curl "package curl"
+need unzip "package unzip"
+need glib-compile-schemas "package glib2 (libglib2.0-bin on Debian)"
+need msgfmt "package gettext"
 [[ -x $HOME/.local/bin/claude ]] || need claude "https://claude.com/claude-code"
 
-echo "→ Démon Python"
+echo "→ Python daemon"
 (cd "$repo/backend" && uv sync --quiet)
 
-echo "→ Voix Piper $voice"
+echo "→ Piper voice $voice"
 mkdir -p "$data/voices"
 for ext in onnx onnx.json; do
     file="$data/voices/$voice.$ext"
@@ -32,7 +33,7 @@ for ext in onnx onnx.json; do
         "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/$voice.$ext"
 done
 
-echo "→ Modèle Cohere Transcribe 2 Nano"
+echo "→ Cohere Transcribe 2 Nano model"
 cohere=cohere-transcribe-2-nano-q8_0.gguf
 cohere_rev=3288e3c84a0c6deb017035da4ff25406c2874f4e
 cohere_sha=190d17c4cc5eb57cea55d4b8dae41ec1c033c6f7e8a7bd1efcd526d0cc4e9037
@@ -40,7 +41,7 @@ minutes_copy=${XDG_DATA_HOME:-$HOME/.local/share}/minutes/models/$cohere
 if [[ -s $data/models/$cohere ]]; then
     :
 elif [[ -s $minutes_copy ]]; then
-    echo "  celui de l'app Minutes sera utilisé : $minutes_copy"
+    echo "  using the copy of the Minutes app: $minutes_copy"
 else
     mkdir -p "$data/models"
     curl -fL --progress-bar -o "$data/models/$cohere.part" \
@@ -49,7 +50,7 @@ else
     mv "$data/models/$cohere.part" "$data/models/$cohere"
 fi
 
-echo "→ Modèle Vosk $vosk (secours)"
+echo "→ Vosk model $vosk (fallback)"
 mkdir -p "$data/models"
 if [[ ! -d $data/models/$vosk ]]; then
     zip=$(mktemp --suffix=.zip)
@@ -62,14 +63,20 @@ echo "→ Extension $uuid"
 ext_dir=${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions
 mkdir -p "$ext_dir"
 if [[ -e $ext_dir/$uuid && ! -L $ext_dir/$uuid ]]; then
-    echo "$ext_dir/$uuid existe et n'est pas un lien : à retirer à la main" >&2
+    echo "$ext_dir/$uuid exists and is not a symlink: remove it by hand" >&2
     exit 1
 fi
-# Le lien n'est compilé par personne : sans ce fichier, l'extension ne trouve pas ses réglages.
+# Nobody compiles a symlinked extension: without these files, it finds neither its
+# settings nor its translations (the daemon reads the same catalogs).
 glib-compile-schemas "$repo/extension/schemas"
+for po in "$repo"/po/*.po; do
+    lang=$(basename "$po" .po)
+    mkdir -p "$repo/extension/locale/$lang/LC_MESSAGES"
+    msgfmt --check -o "$repo/extension/locale/$lang/LC_MESSAGES/causette.mo" "$po"
+done
 ln -sfn "$repo/extension" "$ext_dir/$uuid"
-# Tant que le shell n'a pas vu l'extension, `gnome-extensions enable` échoue :
-# on l'ajoute alors nous-mêmes à la liste lue à l'ouverture de session.
+# Until the shell has seen the extension, `gnome-extensions enable` fails:
+# then add it ourselves to the list read when the session starts.
 if ! gnome-extensions enable "$uuid" 2>/dev/null; then
     current=$(gsettings get org.gnome.shell enabled-extensions)
     if [[ $current != *"'$uuid'"* ]]; then
@@ -83,7 +90,7 @@ fi
 
 cat <<EOF
 
-Causette est installée. Sous Wayland, GNOME Shell ne charge une nouvelle
-extension qu'à l'ouverture de session : déconnecte-toi puis reconnecte-toi.
-Journal du démon : ~/.local/state/causette/daemon.log
+Causette is installed. On Wayland, GNOME Shell only loads a new extension
+when the session starts: log out and back in.
+Daemon log: ~/.local/state/causette/daemon.log
 EOF

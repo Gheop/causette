@@ -1,18 +1,18 @@
-"""Démon de Causette, piloté par l'extension GNOME en lignes JSON.
+"""Causette daemon, driven by the GNOME extension through JSON lines.
 
-Entrée standard, une commande par ligne :
-  {"cmd": "toggle"}   bouton micro : écouter, finir la phrase, ou couper Claude
-  {"cmd": "listen"}   écouter si rien d'autre ne se passe
-  {"cmd": "stop"}     tout arrêter
-  {"cmd": "say", "text": "..."}   message tapé au clavier
-  {"cmd": "reset"}    nouvelle conversation
+Standard input, one command per line:
+  {"cmd": "toggle"}   microphone button: listen, end the sentence, or cut Claude off
+  {"cmd": "listen"}   listen if nothing else is going on
+  {"cmd": "stop"}     stop everything
+  {"cmd": "say", "text": "..."}   message typed on the keyboard
+  {"cmd": "reset"}    new conversation
   {"cmd": "quit"}
 
-Sortie standard, un événement par ligne :
+Standard output, one event per line:
   {"ev": "state", "state": "loading|idle|listening|transcribing|thinking|speaking"}
   {"ev": "levels", "src": "mic|voice", "bands": [0..1, ...]}
-  {"ev": "partial", "text": "..."}   transcription en cours
-  {"ev": "user", "text": "..."}      phrase envoyée à Claude
+  {"ev": "partial", "text": "..."}   transcription in progress
+  {"ev": "user", "text": "..."}      sentence sent to Claude
   {"ev": "assistant_start"} / {"ev": "assistant_delta", "text": "..."} / {"ev": "assistant_end", "text": "..."}
   {"ev": "reset"} / {"ev": "error", "message": "..."}
 """
@@ -31,6 +31,7 @@ import numpy as np
 
 from . import aec, config, procs
 from .claude import ClaudeSession
+from .i18n import _
 from .spectrum import BANDS, Spectrum
 from .stt import Stt
 from .tts import Speaker
@@ -40,19 +41,19 @@ log = logging.getLogger("causette")
 _out_lock = threading.Lock()
 _FRAME_S = FRAME / 16000
 _SILENT = [0.0] * BANDS
-# Pendant que Claude parle, l'annulation d'écho hache la voix par à-coups : on
-# compte la parole sur une fenêtre glissante plutôt que d'affilée. Mesuré sur un
-# banc à écho numérique : les restes d'écho montent à 9 trames sur 14 au-dessus
-# de 0,5, jamais plus de 6 au-dessus de 0,7 ; une voix 9 dB au-dessus de l'écho
-# atteint 9 trames sur 14 au-dessus de 0,7 en 0,3 à 0,5 s.
+# While Claude speaks, echo cancellation chops the voice into bursts: speech is
+# counted over a sliding window rather than in a row. Measured on a digital echo
+# test bench: echo leftovers reach 9 frames out of 14 above 0.5, never more than
+# 6 above 0.7; a voice 9 dB above the echo reaches 9 frames out of 14 above 0.7
+# in 0.3 to 0.5 s.
 _BARGE_PROB = 0.7
-_BARGE_WINDOW = 1.5  # fenêtre, en multiple de barge_ms
-# L'annulation d'écho met environ une seconde à se caler sur la voix de Claude
-# après son démarrage : un reste d'écho couperait Claude dès sa première phrase.
+_BARGE_WINDOW = 1.5  # window, as a multiple of barge_ms
+# Echo cancellation takes about one second to settle on Claude's voice after
+# it starts: leftover echo would cut Claude off from its first sentence.
 _AEC_WARMUP_S = 1.5
-# Sortie de l'annulation d'écho bloquée à plein volume pendant une seconde
-# (vu deux fois sur un banc de sorties virtuelles, jamais sur le vrai micro).
-_SATURATED = 0.25  # moyenne des carrés, soit un RMS de 0,5
+# Echo cancellation output stuck at full volume for one second
+# (seen twice on a virtual output test bench, never on the real microphone).
+_SATURATED = 0.25  # mean of squares, i.e. an RMS of 0.5
 
 
 def emit(ev: str, **data) -> None:
@@ -85,21 +86,21 @@ class Daemon:
                                on_start=self._on_speech_start, on_done=self._on_speech_done)
         self.claude = ClaudeSession(cfg, self._on_delta, self._on_reply, self._on_error)
         self.aec = aec.EchoCancel(cfg)
-        self.listen_id = 0  # changer ce numéro arrête l'écoute et la transcription en cours
+        self.listen_id = 0  # changing this number stops the listening and transcription in progress
         self.end_now = False
-        # L'écoute en cours guette seulement une voix qui couperait Claude,
-        # sans afficher le micro ni compter le délai d'attente.
+        # The current listening only watches for a voice that would cut Claude off,
+        # without showing the microphone or counting the wait time.
         self.watching = False
         self.loaded = threading.Event()
 
-    # États
+    # States
 
     def set_state(self, state: str) -> None:
         with self.lock:
             if state == self.state:
                 return
             self.state = state
-        log.info("état : %s", state)
+        log.info("state: %s", state)
         emit("state", state=state)
         if state == "idle":
             self.aec.stop()
@@ -113,8 +114,8 @@ class Daemon:
             self.claude.start()
             self.stt.live_ready.wait()
         except Exception as err:
-            log.exception("chargement")
-            emit("error", message=f"Chargement impossible : {err}")
+            log.exception("loading")
+            emit("error", message=_("Loading failed: {err}").format(err=err))
         self.loaded.set()
         with self.lock:
             if self.state == "loading":
@@ -124,11 +125,11 @@ class Daemon:
         try:
             self.stt.load()
         except Exception as err:
-            log.exception("chargement de la transcription")
-            emit("error", message=f"Transcription indisponible : {err}")
+            log.exception("loading transcription")
+            emit("error", message=_("Transcription unavailable: {err}").format(err=err))
             self.stt.live_ready.set()
 
-    # Commandes
+    # Commands
 
     def handle(self, msg: dict) -> None:
         cmd = msg.get("cmd")
@@ -141,7 +142,7 @@ class Daemon:
             elif state == "transcribing":
                 self.interrupt()
                 self.set_state("idle")
-            else:  # thinking, speaking : on coupe Claude et on écoute
+            else:  # thinking, speaking: cut Claude off and listen
                 self.interrupt()
                 self.start_listening()
         elif cmd == "listen":
@@ -162,7 +163,7 @@ class Daemon:
             emit("reset")
             threading.Thread(target=self.claude.reset, daemon=True).start()
         else:
-            log.warning("commande inconnue : %r", msg)
+            log.warning("unknown command: %r", msg)
 
     def interrupt(self) -> None:
         with self.lock:
@@ -174,7 +175,7 @@ class Daemon:
         self.speaker.stop()
         emit("levels", src="voice", bands=_SILENT)
 
-    # Écoute
+    # Listening
 
     def start_listening(self) -> None:
         with self.lock:
@@ -186,7 +187,7 @@ class Daemon:
         threading.Thread(target=self._listen, args=(lid,), daemon=True, name="listen").start()
 
     def _start_watching(self) -> None:
-        """Micro ouvert pendant que Claude réfléchit et parle, pour le couper à la voix."""
+        """Microphone open while Claude thinks and speaks, to cut it off by voice."""
         with self.lock:
             self.listen_id += 1
             lid = self.listen_id
@@ -195,14 +196,14 @@ class Daemon:
         threading.Thread(target=self._listen, args=(lid,), daemon=True, name="watch").start()
 
     def _mic_source(self) -> str | None:
-        """Source à écouter, None si on ne peut pas guetter la voix sans s'entendre."""
+        """Source to listen to, None if we cannot watch for a voice without hearing ourselves."""
         if self.cfg.barge_in and self.aec.start():
             self.speaker.sink = aec.SINK
             return aec.SOURCE
         return None if self.watching else self.cfg.mic_device
 
     def _stop_watching(self, lid: int) -> bool:
-        """Abandonne le guet en silence ; False si cette écoute ne guettait pas."""
+        """Quietly stop watching; False if this listening was not watching."""
         with self.lock:
             if lid != self.listen_id or not self.watching:
                 return False
@@ -212,40 +213,40 @@ class Daemon:
     def _listen(self, lid: int) -> None:
         if not self.stt.live_ready.wait(60) or not self.stt.ready:
             if self._stop_watching(lid):
-                return  # l'erreur viendra à l'écoute qui suit la réponse
-            emit("error", message="La transcription n'est pas prête.")
+                return  # the error will come at the listening that follows the reply
+            emit("error", message=_("Transcription is not ready."))
             self.set_state("idle")
             return
         source = self._mic_source()
         if lid != self.listen_id:
-            if self.state == "idle":  # arrêté pendant le démarrage de l'annulation d'écho
+            if self.state == "idle":  # stopped while echo cancellation was starting
                 self.aec.stop()
             return
         if source is None:
-            # Pas d'annulation d'écho : on ne guette pas, et la fin de la
-            # réponse ouvrira le micro comme avant.
+            # No echo cancellation: do not watch, and the end of the
+            # reply will open the microphone as before.
             self._stop_watching(lid)
             return
         try:
             mic = procs.spawn(
                 ["parec", "--raw", "--format=s16le", "--rate=16000", "--channels=1",
-                 "--latency-msec=30", "--client-name=Causette", "--stream-name=Micro",
+                 "--latency-msec=30", "--client-name=Causette", "--stream-name=Microphone",
                  *([f"--device={source}"] if source else [])],
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             )
         except OSError as err:
             if self._stop_watching(lid):
-                log.warning("micro inaccessible pendant la réponse : %s", err)
+                log.warning("microphone unavailable during the reply: %s", err)
                 return
-            emit("error", message=f"Micro inaccessible : {err}")
+            emit("error", message=_("Microphone unavailable: {err}").format(err=err))
             self.set_state("idle")
             return
         vad = StreamingVad()
         live = self.stt.recognizer()
         spectrum = Spectrum(16000)
         preroll: deque = deque(maxlen=int(0.5 / _FRAME_S))
-        # En guet, deux secondes de son : la voix qui coupe Claude a commencé
-        # avant que barge_ms de parole soit atteint.
+        # While watching, two seconds of audio: the voice that cuts Claude off
+        # started before barge_ms of speech was reached.
         heard: deque = deque(maxlen=int(2.0 / _FRAME_S))
         barge_frames = max(1, round(self.cfg.barge_ms / 1000 / _FRAME_S))
         voiced: deque = deque(maxlen=round(barge_frames * _BARGE_WINDOW))
@@ -262,7 +263,7 @@ class Daemon:
                 data = _read_exact(mic.stdout, FRAME * 2)
                 if not data:
                     if lid == self.listen_id and not watching:
-                        emit("error", message="Le micro s'est arrêté.")
+                        emit("error", message=_("The microphone stopped."))
                     break
                 x = np.frombuffer(data, np.int16).astype(np.float32) / 32768.0
                 if source == aec.SOURCE:
@@ -272,8 +273,8 @@ class Daemon:
                         break
                 prob = vad(x)
                 if watching and not self.watching:
-                    # Claude a fini de parler : l'écoute normale prend la suite,
-                    # avec ce qu'on a commencé à dire pendant la fin de la réponse.
+                    # Claude has finished speaking: normal listening takes over,
+                    # with what we started saying during the end of the reply.
                     watching = False
                     for d, f in list(heard)[-preroll.maxlen:]:
                         preroll.append(f)
@@ -291,13 +292,13 @@ class Daemon:
                         barged = self.watching
                         self.watching = False
                     if barged:
-                        log.info("coupé à la voix")
+                        log.info("barge-in: cut off by voice")
                         self._cut_claude()
                         self.set_state("listening")
                     watching = False
                     speech = True
-                    # La phrase part de la première trame voisée de la fenêtre,
-                    # plus le pré-roll habituel : avant, c'est la voix de Claude.
+                    # The sentence starts at the first voiced frame of the window,
+                    # plus the usual pre-roll: before that, it is Claude's voice.
                     keep = len(voiced) - list(voiced).index(True) + preroll.maxlen
                     kept = list(heard)[-keep:]
                     frames = [f for _, f in kept]
@@ -330,15 +331,15 @@ class Daemon:
             return
         if saturated:
             if self._stop_watching(lid):
-                # Claude parle dans la sortie de l'annulation d'écho : on ne la
-                # retire pas sous lui, l'écoute qui suit la réponse s'en chargera.
-                log.warning("sortie de l'annulation d'écho saturée pendant la réponse : guet arrêté")
+                # Claude is speaking into the echo cancellation output: do not pull it
+                # out from under it, the listening after the reply will handle it.
+                log.warning("echo cancellation output saturated during the reply: watching stopped")
                 return
             if not self.aec.saturated():
                 self.speaker.sink = ""
-            self._listen(lid)  # même écoute, sur une annulation d'écho neuve ou le micro brut
+            self._listen(lid)  # same listening, on a fresh echo cancellation or the raw microphone
             return
-        if watching:  # le micro s'est arrêté pendant la réponse
+        if watching:  # the microphone stopped during the reply
             self._stop_watching(lid)
             return
         if not speech:
@@ -353,9 +354,9 @@ class Daemon:
         try:
             text = self.stt.final(audio, live_text)
         except Exception:
-            log.exception("transcription finale")
+            log.exception("final transcription")
             text = live_text
-        log.info("transcription en %.2f s (%.1f s d'audio) : %r", time.monotonic() - t0, len(audio) / 16000, text)
+        log.info("transcription in %.2f s (%.1f s of audio): %r", time.monotonic() - t0, len(audio) / 16000, text)
         if lid != self.listen_id:
             return
         emit("partial", text="")
@@ -364,7 +365,7 @@ class Daemon:
             return
         self.user_turn(text)
 
-    # Tour de Claude
+    # Claude's turn
 
     def user_turn(self, text: str) -> None:
         emit("user", text=text)
@@ -386,7 +387,7 @@ class Daemon:
         self.speaker.flush()
 
     def _on_error(self, message: str) -> None:
-        log.error("Claude : %s", message)
+        log.error("Claude: %s", message)
         emit("error", message=message)
         with self.lock:
             self.listen_id += 1
@@ -407,8 +408,8 @@ class Daemon:
         if not self.cfg.auto_listen:
             self.set_state("idle")
         elif watching:
-            # Le micro guette déjà : il passe en écoute sans se rouvrir, et
-            # garde ce qu'on a commencé à dire pendant la fin de la réponse.
+            # The microphone is already watching: it switches to listening without
+            # reopening, and keeps what we started saying during the end of the reply.
             self.set_state("listening")
         else:
             self.start_listening()
@@ -428,8 +429,8 @@ def main() -> None:
     if sys.stderr.isatty():
         handlers.append(logging.StreamHandler(sys.stderr))
     else:
-        # Lancé par gnome-shell : les traces d'erreur et les messages des
-        # bibliothèques natives iraient dans le journal système, on les garde ici.
+        # Started by gnome-shell: tracebacks and messages from native
+        # libraries would go to the system journal, keep them here instead.
         fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
         os.dup2(fd, 2)
         os.close(fd)
@@ -439,7 +440,7 @@ def main() -> None:
     daemon = Daemon(cfg)
     signal.signal(signal.SIGTERM, lambda *_: (daemon.shutdown(), sys.exit(0)))
     threading.Thread(target=daemon.preload, daemon=True, name="preload").start()
-    log.info("Causette démarre (modèle %s, transcription %s)", cfg.model, cfg.stt_engine)
+    log.info("Causette starting (model %s, transcription %s)", cfg.model, cfg.stt_engine)
     try:
         for line in sys.stdin:
             line = line.strip()
@@ -448,14 +449,14 @@ def main() -> None:
             try:
                 msg = json.loads(line)
             except json.JSONDecodeError:
-                log.warning("ligne illisible : %r", line)
+                log.warning("unreadable line: %r", line)
                 continue
             if msg.get("cmd") == "quit":
                 break
             daemon.handle(msg)
     finally:
         daemon.shutdown()
-        log.info("Causette s'arrête")
+        log.info("Causette stopping")
 
 
 if __name__ == "__main__":
