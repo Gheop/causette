@@ -18,6 +18,7 @@ need parec "paquet pulseaudio-utils (ou pipewire-pulseaudio)"
 need pacat "paquet pulseaudio-utils (ou pipewire-pulseaudio)"
 need curl "paquet curl"
 need unzip "paquet unzip"
+need glib-compile-schemas "paquet glib2"
 [[ -x $HOME/.local/bin/claude ]] || need claude "https://claude.com/claude-code"
 
 echo "→ Démon Python"
@@ -64,6 +65,8 @@ if [[ -e $ext_dir/$uuid && ! -L $ext_dir/$uuid ]]; then
     echo "$ext_dir/$uuid existe et n'est pas un lien : à retirer à la main" >&2
     exit 1
 fi
+# Le lien n'est compilé par personne : sans ce fichier, l'extension ne trouve pas ses réglages.
+glib-compile-schemas "$repo/extension/schemas"
 ln -sfn "$repo/extension" "$ext_dir/$uuid"
 # Tant que le shell n'a pas vu l'extension, `gnome-extensions enable` échoue :
 # on l'ajoute alors nous-mêmes à la liste lue à l'ouverture de session.

@@ -11,3 +11,6 @@ models/
 
 # Zip d'extension
 *.shell-extension.zip
+
+# Schéma GSettings compilé par install.sh
+gschemas.compiled

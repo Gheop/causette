@@ -36,12 +36,12 @@
     color: #9a9996;
 }
 
-.causette-reset {
+.causette-header-button {
     padding: 6px;
     border-radius: 99px;
 }
 
-.causette-reset:hover {
+.causette-header-button:hover {
     background-color: rgba(255, 255, 255, 0.1);
 }
 
