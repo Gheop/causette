@@ -34,6 +34,21 @@ The bars are white when you talk and orange when Claude talks. The panel icon tu
 
 When the screen locks, GNOME disables the extension: the daemon stops and the conversation starts over after unlocking. Causette therefore never listens while the screen is locked.
 
+## Project mode
+
+By default Causette is a plain conversation partner: Claude has no tools and sees no files. With `project = "~/src/my-game"` in the config, Causette talks instead to Claude Code in that folder: with its tools and the project's `CLAUDE.md`, in a copy of the latest session of the project (or of `project_session`). You can ask where things stand, whether an idea is doable, or give instructions, out loud. The copy (`--fork-session`) leaves the original session untouched, even if it is open in a terminal; the copy is saved, so `claude --resume` finds it later.
+
+Whenever Claude wants to change something, Causette asks you, out loud and in the window:
+
+- **Editing a file inside the project**: say the approval word alone (`valide` in French, `approve` in English), or click Approve. Anything else is a refusal: another word, a sentence that contains the word ("ne valide pas"), or 8 s of silence. The question Causette asks never contains the word, so its own echo cannot answer it.
+- **Everything else** is approved with a click only: shell commands, web access, other tools, files outside the project, and files that could run commands later or hold secrets (`.git/`, `.claude/`, `.husky/`, `.githooks/`, `CLAUDE.md`, `.env*`). A misheard word must not push to a public repository or delete files. The window opens by itself on the request; the keyboard shortcut and the microphone button refuse it and interrupt Claude.
+
+Claude Code itself lets read-only commands through without asking (`ls`, `git status`, reading files). Your settings and the project's are not loaded (`--setting-sources ""`): your default permission mode or an allow rule of the project would otherwise approve tools without asking Causette. Subagents go through the same requests. Approving once never becomes a rule for the rest of the session.
+
+With synthetic speech played into a fake microphone, the real transcription accepted "Valide", "Valide." and "Validé !" and refused "Ne valide pas.", "Oui, vas-y.", "Valide, valide.", a TV-like sentence containing "valide" and silence. It has not been tried with a real voice in a real room yet.
+
+The new conversation button starts a fresh copy of the latest session of the project, which can be the previous voice conversation.
+
 ## Languages
 
 Causette is set up for French: the default voice is French, `language = "fr"`, and the optional Vosk model is French. Claude answers in the language set by `language`. To talk in another language, set `language` to one that Cohere Transcribe supports and `voice` to a Piper voice in that language ([list of voices](https://huggingface.co/rhasspy/piper-voices)).
@@ -48,6 +63,9 @@ In `~/.config/causette/config.toml`, all optional (defaults below):
 model = "sonnet"            # Claude model: "haiku" answers faster, "opus" thinks more
 tools = ""                  # Claude Code tools allowed, "" for none (e.g. "WebSearch")
 system_prompt_extra = ""    # instructions added to the system prompt
+project = ""                # project mode: folder of a Claude Code project (see below)
+project_session = ""        # session to copy, id or name; "" for the latest one
+approve_word = ""           # word that approves by voice; "" for "valide" in French, "approve" in English
 
 voice = "~/.local/share/causette/voices/fr_FR-siwis-medium.onnx"
 voice_speed = 1.0
@@ -86,7 +104,7 @@ The extension (`extension/`) only displays things. The work happens in a Python 
 
 About 2 s pass between the end of the question and the start of the voice. On the same sentences, Whisper small took 2.3 s per sentence with more errors, and Vosk small, instant, wrote "de plus de" for "deux plus deux".
 
-Claude runs without tools, without `CLAUDE.md` or user settings (`--setting-sources ""`), without saving the session, with a system prompt written for speech: short answers, no markdown.
+Outside project mode, Claude runs without tools, without `CLAUDE.md` or user settings (`--setting-sources ""`), without saving the session, with a system prompt written for speech: short answers, no markdown. In project mode, the voice instructions are added to Claude Code's own system prompt (`--append-system-prompt`), and permission requests come to the daemon over the same stream-json pipe (`--permission-prompt-tool stdio`).
 
 To hear the user while Claude talks without Claude hearing itself, the daemon starts its own PipeWire (`pipewire -c ~/.local/state/causette/aec.conf`) that loads the echo cancellation module. Piper plays into its sink `causette-aec-sink`, and the microphone is read from `causette-aec-source`, with Claude's voice removed. While the conversation lasts, PipeWire runs in 10 ms blocks, the size WebRTC works with; with the default block sizes, the voice lost a block every 150 ms or so and crackled.
 
@@ -108,6 +126,7 @@ Logs: `~/.local/state/causette/daemon.log` (daemon) and `claude.log` (CLI errors
 
 | Version | Date       | Changes                  |
 |---------|------------|--------------------------|
+| 2.2.0   | 2026-12-17 | Add the Project mode section and its settings |
 | 2.1.1   | 2026-12-17 | Document the optional Vosk model |
 | 2.1.0   | 2026-12-17 | Add the License section |
 | 2.0.0   | 2026-12-17 | Translate the README to English, add the logo and the Languages section |
