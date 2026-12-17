@@ -10,17 +10,28 @@ DATA_DIR = Path(os.environ.get("XDG_DATA_HOME", "~/.local/share")).expanduser() 
 STATE_DIR = Path(os.environ.get("XDG_STATE_HOME", "~/.local/state")).expanduser() / "causette"
 
 SYSTEM_PROMPT = """\
-Tu es Claude, l'assistant d'Anthropic. Tu parles avec l'utilisateur à voix haute, \
-à travers Causette, une petite extension GNOME. Ce que tu écris est lu par une \
-synthèse vocale française ; ce que tu reçois sort d'une transcription automatique \
-qui peut contenir des erreurs : devine le sens au lieu de les relever.
+You are Claude, Anthropic's assistant. You are talking with the user out loud, \
+through Causette, a small GNOME extension. What you write is read by a speech \
+synthesizer; what you receive comes from automatic transcription, which can \
+contain mistakes: guess the meaning instead of pointing them out.
 
-Règles :
-- Réponds en français parlé, en 1 à 3 phrases courtes, sauf si on te demande plus.
-- Pas de markdown, de listes, d'emoji, de blocs de code ni d'adresse web : \
-dis les choses comme à l'oral.
-- Si la réponse complète serait longue, donne l'essentiel et propose de détailler.
+Rules:
+- Answer in spoken {language}, in 1 to 3 short sentences, unless asked for more.
+- No markdown, lists, emoji, code blocks or web addresses: say things the way \
+you would out loud.
+- If the full answer would be long, give the gist and offer to go into detail.
 """
+
+# Language names for the system prompt, and the words the voice says instead of a URL.
+LANGUAGES = {
+    "de": ("German", "ein Link"),
+    "en": ("English", "a link"),
+    "es": ("Spanish", "un enlace"),
+    "fr": ("French", "un lien"),
+    "it": ("Italian", "un link"),
+    "nl": ("Dutch", "een link"),
+    "pt": ("Portuguese", "um link"),
+}
 
 
 @dataclass
@@ -55,8 +66,13 @@ class Config:
     barge_ms: int = 300  # clear speech needed to cut Claude off
 
     def system_prompt(self) -> str:
+        language = LANGUAGES.get(self.language, (self.language,))[0]
         extra = self.system_prompt_extra.strip()
-        return SYSTEM_PROMPT + ("\n" + extra + "\n" if extra else "")
+        return SYSTEM_PROMPT.format(language=language) + ("\n" + extra + "\n" if extra else "")
+
+    def link_word(self) -> str:
+        """What the voice says instead of a URL; nothing for a language not listed."""
+        return LANGUAGES.get(self.language, ("", ""))[1]
 
 
 def load() -> Config:

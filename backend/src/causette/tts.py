@@ -21,10 +21,10 @@ _CHUNK_S = 0.02
 _LEAD_CHUNKS = 10  # 200 ms ahead in pacat, against dropouts
 
 
-def speakable(text: str) -> str:
+def speakable(text: str, link_word: str = "") -> str:
     """Remove what a speech synthesizer would read badly."""
     text = re.sub(r"```.*?```", " ", text, flags=re.DOTALL)
-    text = re.sub(r"https?://\S+", "un lien", text)
+    text = re.sub(r"https?://\S+", link_word, text)
     text = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", text, flags=re.MULTILINE)
     text = re.sub(r"[*_#`>|~]", "", text)
     text = text.replace("—", ", ").replace("–", ", ")
@@ -106,7 +106,7 @@ class Speaker:
             if sentence is None:
                 self._audio.put((gen, None))
                 continue
-            text = speakable(sentence)
+            text = speakable(sentence, self.cfg.link_word())
             if not text or self.voice is None:
                 continue
             try:
