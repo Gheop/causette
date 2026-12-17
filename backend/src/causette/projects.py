@@ -110,14 +110,15 @@ def _score(words: list[str], pause: set[int], alias: str) -> float:
 def route(text: str, projects: list[Project]) -> Project | None:
     """The project the sentence starts with, or None if it names none."""
     words, pause = _tokens(text)
-    best, best_score = None, 0.0
+    # On a tie the longer name wins: "mcdview site" is not "mcdview".
+    best, best_key = None, (0.0, 0)
     for start in (0, 1):
         if start == 1 and (not words or words[0] not in _FILLERS):
             break
         shifted = {i - start for i in pause if i >= start}
         for project in projects:
             for alias in {v for a in [project.name, *project.aliases] for v in _variants(a)}:
-                score = _score(words[start:], shifted, alias)
-                if score > best_score:
-                    best, best_score = project, score
+                key = (_score(words[start:], shifted, alias), len(alias))
+                if key[0] > 0 and key > best_key:
+                    best, best_key = project, key
     return best
