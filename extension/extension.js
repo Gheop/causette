@@ -90,9 +90,9 @@ class CausetteIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(item);
         this.menu.box.add_style_class_name('causette-menu');
 
-        // En-tête : logo, nom, état, nouvelle conversation, préférences.
+        // En-tête : icône, nom, état, nouvelle conversation, préférences.
         const header = new St.BoxLayout({style_class: 'causette-header'});
-        header.add_child(new St.Icon({gicon: this._gicon('claude-color.svg'), icon_size: 20}));
+        header.add_child(new St.Icon({gicon: this._gicon('causette-symbolic.svg'), icon_size: 20}));
         const titles = new St.BoxLayout({orientation: Clutter.Orientation.VERTICAL, x_expand: true});
         titles.add_child(new St.Label({text: 'Causette', style_class: 'causette-title'}));
         this._status = new St.Label({style_class: 'causette-status'});
