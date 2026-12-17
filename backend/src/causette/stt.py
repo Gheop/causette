@@ -4,7 +4,7 @@ Cohere transcribes 3 to 5 s of speech in 0.2 s on a laptop CPU, punctuated
 and more accurate than Whisper small: fast enough to re-transcribe the whole
 sentence in progress several times per second and show it live. Vosk, in
 streaming mode, stays as a fallback if the Cohere model is missing or fails
-to load.
+to load, provided its model was installed (install.sh --vosk).
 """
 
 import json
@@ -53,9 +53,16 @@ class Stt:
                 try:
                     self._load_cohere()
                 except Exception as err:
+                    # The Vosk model is only installed on request (install.sh --vosk).
+                    if not os.path.isdir(self.cfg.vosk_model):
+                        raise RuntimeError(_("Cohere is unavailable ({err}) and the Vosk fallback "
+                                             "is not installed (run install.sh --vosk)").format(err=err)) from err
                     log.error("Cohere unavailable (%s), falling back to Vosk", err)
                     self.engine = "vosk"
             if self.engine == "vosk":
+                if not os.path.isdir(self.cfg.vosk_model):
+                    raise FileNotFoundError(_("Vosk model not found: {path} (run install.sh --vosk)")
+                                            .format(path=self.cfg.vosk_model))
                 from vosk import Model, SetLogLevel
 
                 SetLogLevel(-1)

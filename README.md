@@ -16,7 +16,9 @@ cd causette
 ./install.sh
 ```
 
-The script sets up the daemon's Python environment and downloads the Piper voice `fr_FR-siwis-medium` (63 MB), the Cohere Transcribe 2 Nano model (504 MB, SHA-256 checked, reused from the Minutes app if it is already there) and the French Vosk fallback model (66 MB). It compiles the settings schema and the translations, links `extension/` into `~/.local/share/gnome-shell/extensions/causette@gheop.github` and enables the extension. On Wayland, log out and back in afterwards.
+The script sets up the daemon's Python environment and downloads the Piper voice `fr_FR-siwis-medium` (63 MB) and the Cohere Transcribe 2 Nano model (504 MB, SHA-256 checked, reused from the Minutes app if it is already there). It compiles the settings schema and the translations, links `extension/` into `~/.local/share/gnome-shell/extensions/causette@gheop.github` and enables the extension. On Wayland, log out and back in afterwards.
+
+The French Vosk model (66 MB, needs `unzip`) is only downloaded with `./install.sh --vosk`, or when the config already sets `stt_engine = "vosk"`. Without it, Causette has no fallback if the Cohere model fails to load: the window then says so.
 
 ## Usage
 
@@ -34,7 +36,7 @@ When the screen locks, GNOME disables the extension: the daemon stops and the co
 
 ## Languages
 
-Causette is set up for French: the default voice is French, `language = "fr"`, and the Vosk fallback model is French. Claude answers in the language set by `language`. To talk in another language, set `language` to one that Cohere Transcribe supports and `voice` to a Piper voice in that language ([list of voices](https://huggingface.co/rhasspy/piper-voices)).
+Causette is set up for French: the default voice is French, `language = "fr"`, and the optional Vosk model is French. Claude answers in the language set by `language`. To talk in another language, set `language` to one that Cohere Transcribe supports and `voice` to a Piper voice in that language ([list of voices](https://huggingface.co/rhasspy/piper-voices)).
 
 The interface follows the GNOME language. It ships in English and French; translations live in `po/`, one `.po` file per language, and `install.sh` compiles them.
 
@@ -50,7 +52,7 @@ system_prompt_extra = ""    # instructions added to the system prompt
 voice = "~/.local/share/causette/voices/fr_FR-siwis-medium.onnx"
 voice_speed = 1.0
 
-stt_engine = "cohere"       # "vosk" as a fallback: lighter, much less accurate
+stt_engine = "cohere"       # "vosk": lighter, much less accurate (install.sh --vosk)
 cohere_model = ""           # empty: ~/.local/share/causette/models, then the Minutes model
 stt_threads = 8
 language = "fr"             # language of the transcription and of Claude's answers
@@ -106,6 +108,7 @@ Logs: `~/.local/state/causette/daemon.log` (daemon) and `claude.log` (CLI errors
 
 | Version | Date       | Changes                  |
 |---------|------------|--------------------------|
+| 2.1.1   | 2026-12-17 | Document the optional Vosk model |
 | 2.1.0   | 2026-12-17 | Add the License section |
 | 2.0.0   | 2026-12-17 | Translate the README to English, add the logo and the Languages section |
 | 1.0.3   | 2026-12-17 | Document the keyboard shortcut, its preferences and the robot icon |

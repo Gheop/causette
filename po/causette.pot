@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 10:11+0100\n"
+"POT-Creation-Date: 2026-12-17 10:14+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -168,7 +168,19 @@ msgstr ""
 msgid "The microphone stopped."
 msgstr ""
 
-#: backend/src/causette/stt.py:72
+#: backend/src/causette/stt.py:58
+#, python-brace-format
+msgid ""
+"Cohere is unavailable ({err}) and the Vosk fallback is not installed (run "
+"install.sh --vosk)"
+msgstr ""
+
+#: backend/src/causette/stt.py:64
+#, python-brace-format
+msgid "Vosk model not found: {path} (run install.sh --vosk)"
+msgstr ""
+
+#: backend/src/causette/stt.py:79
 #, python-brace-format
 msgid "{file} not found (run install.sh)"
 msgstr ""

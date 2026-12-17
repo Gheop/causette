@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Causette\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 10:11+0100\n"
+"POT-Creation-Date: 2026-12-17 10:14+0100\n"
 "PO-Revision-Date: 2026-12-17 10:11+0100\n"
 "Last-Translator: \n"
 "Language-Team: none\n"
@@ -133,7 +133,9 @@ msgstr "Annuler"
 
 #: backend/src/causette/claude.py:29
 msgid "claude CLI not found: set claude_bin in ~/.config/causette/config.toml"
-msgstr "CLI claude introuvable : renseigner claude_bin dans ~/.config/causette/config.toml"
+msgstr ""
+"CLI claude introuvable : renseigner claude_bin dans ~/.config/causette/"
+"config.toml"
 
 #: backend/src/causette/claude.py:131
 msgid "Claude error"
@@ -142,7 +144,8 @@ msgstr "Erreur de Claude"
 #: backend/src/causette/claude.py:145
 #, python-brace-format
 msgid "Claude stopped (code {code}), see ~/.local/state/causette/claude.log"
-msgstr "Claude s'est arrêté (code {code}), voir ~/.local/state/causette/claude.log"
+msgstr ""
+"Claude s'est arrêté (code {code}), voir ~/.local/state/causette/claude.log"
 
 #: backend/src/causette/daemon.py:118
 #, python-brace-format
@@ -167,7 +170,21 @@ msgstr "Micro inaccessible : {err}"
 msgid "The microphone stopped."
 msgstr "Le micro s'est arrêté."
 
-#: backend/src/causette/stt.py:72
+#: backend/src/causette/stt.py:58
+#, python-brace-format
+msgid ""
+"Cohere is unavailable ({err}) and the Vosk fallback is not installed (run "
+"install.sh --vosk)"
+msgstr ""
+"Cohere est indisponible ({err}) et le secours Vosk n'est pas installé "
+"(lancer install.sh --vosk)"
+
+#: backend/src/causette/stt.py:64
+#, python-brace-format
+msgid "Vosk model not found: {path} (run install.sh --vosk)"
+msgstr "Modèle Vosk introuvable : {path} (lancer install.sh --vosk)"
+
+#: backend/src/causette/stt.py:79
 #, python-brace-format
 msgid "{file} not found (run install.sh)"
 msgstr "{file} introuvable (lancer install.sh)"
@@ -176,4 +193,6 @@ msgstr "{file} introuvable (lancer install.sh)"
 msgid ""
 "Same as the microphone button: listen, send the sentence or interrupt "
 "Claude. An empty list means no shortcut."
-msgstr "Comme le bouton micro : écoute, envoie la phrase ou coupe Claude. Liste vide : pas de raccourci."
+msgstr ""
+"Comme le bouton micro : écoute, envoie la phrase ou coupe Claude. Liste "
+"vide : pas de raccourci."

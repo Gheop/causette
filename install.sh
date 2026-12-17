@@ -9,6 +9,20 @@ uuid=causette@gheop.github
 data=${XDG_DATA_HOME:-$HOME/.local/share}/causette
 voice=fr_FR-siwis-medium
 vosk=vosk-model-small-fr-0.22
+config=${XDG_CONFIG_HOME:-$HOME/.config}/causette/config.toml
+
+# The Vosk model (66 MB) only serves when stt_engine = "vosk": download it with
+# --vosk, or when the config already asks for Vosk.
+with_vosk=false
+for arg in "$@"; do
+    case $arg in
+        --vosk) with_vosk=true ;;
+        *) echo "Usage: $0 [--vosk]" >&2; exit 2 ;;
+    esac
+done
+if [[ -f $config ]] && grep -qE '^[[:space:]]*stt_engine[[:space:]]*=[[:space:]]*["'"'"']vosk["'"'"']' "$config"; then
+    with_vosk=true
+fi
 
 need() {
     command -v "$1" >/dev/null || { echo "Missing $1: $2" >&2; exit 1; }
@@ -17,7 +31,7 @@ need uv "https://docs.astral.sh/uv/"
 need parec "package pulseaudio-utils (or pipewire-pulseaudio)"
 need pacat "package pulseaudio-utils (or pipewire-pulseaudio)"
 need curl "package curl"
-need unzip "package unzip"
+if $with_vosk; then need unzip "package unzip"; fi
 need glib-compile-schemas "package glib2 (libglib2.0-bin on Debian)"
 need msgfmt "package gettext"
 [[ -x $HOME/.local/bin/claude ]] || need claude "https://claude.com/claude-code"
@@ -50,13 +64,15 @@ else
     mv "$data/models/$cohere.part" "$data/models/$cohere"
 fi
 
-echo "→ Vosk model $vosk (fallback)"
-mkdir -p "$data/models"
-if [[ ! -d $data/models/$vosk ]]; then
-    zip=$(mktemp --suffix=.zip)
-    curl -fsSL -o "$zip" "https://alphacephei.com/vosk/models/$vosk.zip"
-    unzip -q "$zip" -d "$data/models"
-    rm -f "$zip"
+if $with_vosk; then
+    echo "→ Vosk model $vosk"
+    mkdir -p "$data/models"
+    if [[ ! -d $data/models/$vosk ]]; then
+        zip=$(mktemp --suffix=.zip)
+        curl -fsSL -o "$zip" "https://alphacephei.com/vosk/models/$vosk.zip"
+        unzip -q "$zip" -d "$data/models"
+        rm -f "$zip"
+    fi
 fi
 
 echo "→ Extension $uuid"
