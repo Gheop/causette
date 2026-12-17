@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-17 13:57+0100\n"
+"POT-Creation-Date: 2026-12-17 14:10+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -64,89 +64,89 @@ msgstr ""
 msgid "Claude is waiting for your answer"
 msgstr ""
 
-#: extension/extension.js:111
+#: extension/extension.js:112
 msgid "New conversation"
 msgstr ""
 
-#: extension/extension.js:119
+#: extension/extension.js:120
 msgid "Preferences"
 msgstr ""
 
-#: extension/extension.js:136
+#: extension/extension.js:137
 msgid "Ask your question out loud or type it below."
 msgstr ""
 
-#: extension/extension.js:162 extension/extension.js:368
+#: extension/extension.js:163 extension/extension.js:373
 msgid "Talk"
 msgstr ""
 
-#: extension/extension.js:169
+#: extension/extension.js:170
 msgid "Write to Claude…"
 msgstr ""
 
-#: extension/extension.js:231
+#: extension/extension.js:232
 msgid "New conversation."
 msgstr ""
 
-#: extension/extension.js:259
+#: extension/extension.js:264
 msgid "(interrupted)"
 msgstr ""
 
-#: extension/extension.js:282
+#: extension/extension.js:287
 #, javascript-format
 msgid "Say “%s” or click Approve."
 msgstr ""
 
-#: extension/extension.js:283
+#: extension/extension.js:288
 msgid "This one is approved with a click only."
 msgstr ""
 
-#: extension/extension.js:290
+#: extension/extension.js:295
 msgid "Approve"
 msgstr ""
 
-#: extension/extension.js:290
+#: extension/extension.js:295
 msgid "Refuse"
 msgstr ""
 
-#: extension/extension.js:318
+#: extension/extension.js:323
 msgid "Approved by voice"
 msgstr ""
 
-#: extension/extension.js:318
+#: extension/extension.js:323
 msgid "Refused by voice"
 msgstr ""
 
-#: extension/extension.js:319
+#: extension/extension.js:324
 msgid "Approved with a click"
 msgstr ""
 
-#: extension/extension.js:319
+#: extension/extension.js:324
 msgid "Refused with a click"
 msgstr ""
 
-#: extension/extension.js:320
+#: extension/extension.js:325
 msgid "Cancelled"
 msgstr ""
 
-#: extension/extension.js:322
+#: extension/extension.js:327
 msgid "Approved"
 msgstr ""
 
-#: extension/extension.js:322
+#: extension/extension.js:327
 msgid "Refused"
 msgstr ""
 
-#: extension/extension.js:324
+#: extension/extension.js:329
 #, javascript-format
 msgid "%s (heard: “%s”)"
 msgstr ""
 
-#: extension/extension.js:367
+#: extension/extension.js:372
 msgid "Finish the sentence"
 msgstr ""
 
-#: extension/extension.js:368
+#: extension/extension.js:373
 msgid "Interrupt"
 msgstr ""
 
@@ -199,26 +199,26 @@ msgstr ""
 msgid "Claude stopped (code {code}), see ~/.local/state/causette/claude.log"
 msgstr ""
 
-#: backend/src/causette/daemon.py:129
+#: backend/src/causette/daemon.py:135
 #, python-brace-format
 msgid "Loading failed: {err}"
 msgstr ""
 
-#: backend/src/causette/daemon.py:140
+#: backend/src/causette/daemon.py:146
 #, python-brace-format
 msgid "Transcription unavailable: {err}"
 msgstr ""
 
-#: backend/src/causette/daemon.py:231
+#: backend/src/causette/daemon.py:238
 msgid "Transcription is not ready."
 msgstr ""
 
-#: backend/src/causette/daemon.py:255
+#: backend/src/causette/daemon.py:262
 #, python-brace-format
 msgid "Microphone unavailable: {err}"
 msgstr ""
 
-#: backend/src/causette/daemon.py:280
+#: backend/src/causette/daemon.py:287
 msgid "The microphone stopped."
 msgstr ""
 

@@ -49,6 +49,23 @@ With synthetic speech played into a fake microphone, the real transcription acce
 
 The new conversation button starts a fresh copy of the latest session of the project, which can be the previous voice conversation.
 
+### Several projects
+
+List them in a `[projects]` table, at the end of `config.toml` (in TOML, every key after a table header belongs to that table):
+
+```toml
+[projects]
+mantan = "~/src/mantan"
+sbox = { path = "~/src/sbox-jeu", aliases = ["s&box", "esbox", "le jeu"] }
+causette = { path = "~/src/causette", session = "voice" }
+```
+
+Start a sentence with a project's name or one of its aliases to address it: "Mantan, where are the tests at?", then "S&box, is a two-player mode doable?". A sentence without a name goes to the project addressed last; the first project in the list is the starting one. The window title shows the current project, and each approval card shows which project asks.
+
+Transcription garbles names, so the name is recognized with some tolerance: "Mentant" or "Montant" reach `mantan`, "Cosette" reaches `causette`, "S box" reaches `sbox`. To avoid catching ordinary sentences, an approximate name only counts when followed by a pause ("Mentant, ..."), and short names must be heard exactly. When a name is often misheard, add what the transcription writes to its aliases. A question sent to the wrong project is harmless: it only answers, and changes still need your approval.
+
+Each project keeps its own Claude Code, started the first time you address it, so coming back to a project resumes where you left it. One project works at a time: a new question interrupts the one still working, which stops where it was. The new conversation button starts every project over.
+
 ## Languages
 
 Causette is set up for French: the default voice is French, `language = "fr"`, and the optional Vosk model is French. Claude answers in the language set by `language`. To talk in another language, set `language` to one that Cohere Transcribe supports and `voice` to a Piper voice in that language ([list of voices](https://huggingface.co/rhasspy/piper-voices)).
@@ -63,7 +80,7 @@ In `~/.config/causette/config.toml`, all optional (defaults below):
 model = "sonnet"            # Claude model: "haiku" answers faster, "opus" thinks more
 tools = ""                  # Claude Code tools allowed, "" for none (e.g. "WebSearch")
 system_prompt_extra = ""    # instructions added to the system prompt
-project = ""                # project mode: folder of a Claude Code project (see below)
+project = ""                # project mode with one project: its folder (see below)
 project_session = ""        # session to copy, id or name; "" for the latest one
 approve_word = ""           # word that approves by voice; "" for "valide" in French, "approve" in English
 
@@ -126,6 +143,7 @@ Logs: `~/.local/state/causette/daemon.log` (daemon) and `claude.log` (CLI errors
 
 | Version | Date       | Changes                  |
 |---------|------------|--------------------------|
+| 2.3.0   | 2026-12-17 | Add the Several projects section |
 | 2.2.0   | 2026-12-17 | Add the Project mode section and its settings |
 | 2.1.1   | 2026-12-17 | Document the optional Vosk model |
 | 2.1.0   | 2026-12-17 | Add the License section |
