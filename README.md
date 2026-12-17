@@ -98,10 +98,15 @@ If PipeWire or its module is missing, or with `barge_in = false`, the microphone
 
 Logs: `~/.local/state/causette/daemon.log` (daemon) and `claude.log` (CLI errors).
 
+## License
+
+[MIT](LICENSE).
+
 ## README changelog
 
 | Version | Date       | Changes                  |
 |---------|------------|--------------------------|
+| 2.1.0   | 2026-12-17 | Add the License section |
 | 2.0.0   | 2026-12-17 | Translate the README to English, add the logo and the Languages section |
 | 1.0.3   | 2026-12-17 | Document the keyboard shortcut, its preferences and the robot icon |
 | 1.0.2   | 2026-12-16 | Document interrupting Claude by voice and its echo cancellation |
